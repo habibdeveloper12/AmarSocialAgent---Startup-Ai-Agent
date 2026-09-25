@@ -1,0 +1,207 @@
+import { motion } from 'framer-motion'
+import { ArrowRight, Bot, Inbox, Megaphone, Phone } from 'lucide-react'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
+import { DEMO_PASSWORD, DEMO_USERS } from '@shared/demoUsers.ts'
+import { Logo } from '@/app/shell/Sidebar'
+import { useSession } from '@/app/session'
+import { Button } from '@/components/ui/button'
+import { Avatar } from '@/components/ui/form-controls'
+import { Badge, Field, Input } from '@/components/ui/primitives'
+
+function AuthShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="grid min-h-dvh lg:grid-cols-[1fr_1.05fr]">
+      <div className="flex flex-col px-6 py-8 sm:px-12">
+        <Logo />
+        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">{children}</div>
+        <p className="text-xs text-muted-foreground">© {new Date().getFullYear()} AmarSocialChat · Made in Australia</p>
+      </div>
+      <div className="relative hidden overflow-hidden bg-brand-gradient lg:block">
+        <div className="absolute inset-0 opacity-30" style={{ backgroundImage: 'radial-gradient(circle at 20% 20%, #fff 0, transparent 40%), radial-gradient(circle at 80% 70%, #67ADED 0, transparent 45%)' }} />
+        <div className="relative flex h-full flex-col justify-center px-14 text-dark">
+          <motion.h2 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="max-w-md text-4xl font-extrabold leading-tight tracking-tight">
+            Every channel, every conversation, one place.
+          </motion.h2>
+          <p className="mt-4 max-w-md text-[15px] font-medium leading-relaxed">
+            Connect your social and messaging accounts once, then manage posts, comments, DMs, AI chatbots, AI voice calls and ads from a single workspace.
+          </p>
+          <div className="mt-10 grid max-w-md grid-cols-2 gap-3">
+            {[
+              { icon: Inbox, t: 'Unified Inbox', d: '13 channels' },
+              { icon: Bot, t: 'AI Sales Agent', d: 'Qualifies 24/7' },
+              { icon: Phone, t: 'AI Voice Agent', d: 'Speed-to-lead calls' },
+              { icon: Megaphone, t: 'Ads Manager', d: 'Meta, Google, TikTok' },
+            ].map((x, i) => (
+              <motion.div key={x.t} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + i * 0.07 }} className="rounded-2xl bg-white/55 p-4 shadow-soft backdrop-blur">
+                <x.icon className="size-5" />
+                <div className="mt-2 text-sm font-bold">{x.t}</div>
+                <div className="text-xs font-medium">{x.d}</div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function LoginPage() {
+  const { backend, user } = useSession()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [loading, setLoading] = useState<string | null>(null)
+  const from = (location.state as { from?: string } | null)?.from ?? '/'
+  if (user) return <Navigate to={from} replace />
+
+  const signIn = async (em: string, pw: string, key: string) => {
+    setLoading(key)
+    try {
+      await backend.auth.signIn(em, pw)
+      navigate(from, { replace: true })
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not log in')
+    } finally {
+      setLoading(null)
+    }
+  }
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    signIn(email, password, 'form')
+  }
+
+  return (
+    <AuthShell>
+      <h1 className="text-2xl font-bold tracking-tight">Welcome back</h1>
+      <p className="mt-1 text-sm text-muted-foreground">Log in to your workspace.</p>
+      <form onSubmit={submit} className="mt-7 space-y-4">
+        <Field label="Email" htmlFor="email">
+          <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@business.com.au" />
+        </Field>
+        <Field label={<span className="flex w-full justify-between">Password <Link to="/forgot-password" className="text-xs font-medium text-[#2b6cb0] hover:underline dark:text-accent">Forgot password?</Link></span>} htmlFor="password">
+          <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Field>
+        <Button type="submit" className="w-full" loading={loading === 'form'}>Log in</Button>
+      </form>
+      <p className="mt-4 text-center text-sm text-muted-foreground">
+        New here? <Link to="/signup" className="font-medium text-[#2b6cb0] hover:underline dark:text-accent">Create an account</Link>
+      </p>
+
+      <div className="mt-8 rounded-2xl border border-border bg-surface p-4 shadow-soft">
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-semibold">Explore the demo</span>
+          <Badge variant="info">{backend.mode === 'demo' ? 'Demo mode' : 'Seeded users'}</Badge>
+        </div>
+        <p className="mt-1 text-xs text-muted-foreground">Log in as a seeded team member to see each role’s permissions.</p>
+        <div className="mt-3 space-y-1.5">
+          {DEMO_USERS.map((u) => (
+            <button
+              key={u.email}
+              onClick={() => signIn(u.email, DEMO_PASSWORD, u.email)}
+              disabled={!!loading}
+              className="group flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition hover:bg-muted disabled:opacity-60"
+            >
+              <Avatar name={u.name} size={30} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{u.name}</span>
+                <span className="block truncate text-xs text-muted-foreground">{u.title}</span>
+              </span>
+              <Badge variant="outline" className="capitalize">{u.role}</Badge>
+              <ArrowRight className={`size-4 text-muted-foreground transition group-hover:translate-x-0.5 ${loading === u.email ? 'animate-pulse' : ''}`} />
+            </button>
+          ))}
+        </div>
+      </div>
+    </AuthShell>
+  )
+}
+
+export function SignUpPage() {
+  const { backend } = useSession()
+  const navigate = useNavigate()
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [loading, setLoading] = useState(false)
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+    try {
+      const u = await backend.auth.signUp(email, password, name)
+      toast.success(u ? 'Account created — welcome!' : 'Check your email to confirm your account')
+      navigate(u ? '/onboarding' : '/login')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not sign up')
+    } finally {
+      setLoading(false)
+    }
+  }
+  return (
+    <AuthShell>
+      <h1 className="text-2xl font-bold tracking-tight">Create your account</h1>
+      <p className="mt-1 text-sm text-muted-foreground">Start your 14-day free trial. No credit card needed.</p>
+      <form onSubmit={submit} className="mt-7 space-y-4">
+        <Field label="Full name" htmlFor="name"><Input id="name" required value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></Field>
+        <Field label="Work email" htmlFor="su-email"><Input id="su-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></Field>
+        <Field label="Password" hint="At least 8 characters." htmlFor="su-pw"><Input id="su-pw" type="password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></Field>
+        <Button type="submit" className="w-full" loading={loading}>Create account</Button>
+      </form>
+      <p className="mt-4 text-center text-sm text-muted-foreground">
+        Already have an account? <Link to="/login" className="font-medium text-[#2b6cb0] hover:underline dark:text-accent">Log in</Link>
+      </p>
+    </AuthShell>
+  )
+}
+
+export function ForgotPasswordPage() {
+  const { backend } = useSession()
+  const [email, setEmail] = useState('')
+  const [sent, setSent] = useState(false)
+  const [loading, setLoading] = useState(false)
+  return (
+    <AuthShell>
+      <h1 className="text-2xl font-bold tracking-tight">Reset your password</h1>
+      {sent ? (
+        <p className="mt-3 text-sm text-muted-foreground">If an account exists for <strong className="text-foreground">{email}</strong>, we’ve emailed a reset link.</p>
+      ) : (
+        <form
+          className="mt-6 space-y-4"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            setLoading(true)
+            try {
+              await backend.auth.resetPassword(email)
+              setSent(true)
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : 'Could not send reset link')
+            } finally {
+              setLoading(false)
+            }
+          }}
+        >
+          <Field label="Email" htmlFor="fp"><Input id="fp" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+          <Button type="submit" className="w-full" loading={loading}>Send reset link</Button>
+        </form>
+      )}
+      <Link to="/login" className="mt-6 text-sm font-medium text-[#2b6cb0] hover:underline dark:text-accent">← Back to log in</Link>
+    </AuthShell>
+  )
+}
+
+export function OnboardingPage() {
+  const { user, workspaces, signOut } = useSession()
+  if (!user) return <Navigate to="/login" replace />
+  if (workspaces.length) return <Navigate to="/" replace />
+  return (
+    <AuthShell>
+      <h1 className="text-2xl font-bold tracking-tight">You’re almost there</h1>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Your account isn’t a member of any workspace yet. Ask a workspace admin to invite <strong className="text-foreground">{user.email}</strong>, or log in with a demo account to explore.
+      </p>
+      <Button variant="outline" className="mt-6" onClick={() => signOut()}>Log out</Button>
+    </AuthShell>
+  )
+}

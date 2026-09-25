@@ -1,0 +1,218 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Brand palette
+ * Primary #F57722 · Secondary #FF9D2A · Neutral #D3D3D3 (borders/skeletons only, never text)
+ * Accent #67ADED · Dark #393939
+ * Text on primary/secondary/accent fills is always #393939.
+ */
+:root {
+  --brand-primary: #f57722;
+  --brand-secondary: #ff9d2a;
+  --brand-neutral: #d3d3d3;
+  --brand-accent: #67aded;
+  --brand-dark: #393939;
+
+  --background: #fafaf9;
+  --foreground: #393939;
+  --surface: #ffffff;
+  --surface-2: #f5f5f4;
+  --muted: #f3f3f2;
+  /* Muted text: dark at reduced strength keeps AA contrast on white (#5f5f5f ≈ 6.4:1) */
+  --muted-foreground: #5f5f5f;
+  --border: #d3d3d3;
+  --input: #d3d3d3;
+  --ring: #f57722;
+
+  --primary: #f57722;
+  --primary-foreground: #393939;
+  --secondary: #ff9d2a;
+  --secondary-foreground: #393939;
+  --accent: #67aded;
+  --accent-foreground: #393939;
+  --accent-soft: #e8f3fc;
+  --primary-soft: #fef0e6;
+
+  --success: #2f9e6b;
+  --success-soft: #e3f5ec;
+  --warning: #f5b622;
+  --warning-soft: #fdf4dc;
+  --danger: #d9463b;
+  --danger-soft: #fbe6e4;
+  --note: #fff6c7;
+  --note-border: #f0dc7a;
+
+  --popover: rgba(255, 255, 255, 0.86);
+  --shadow-soft: 0 1px 2px rgba(57, 57, 57, 0.04), 0 4px 16px rgba(57, 57, 57, 0.06);
+  --shadow-lift: 0 2px 4px rgba(57, 57, 57, 0.05), 0 12px 32px rgba(57, 57, 57, 0.1);
+  --radius: 12px;
+
+  /* Categorical chart palette — validated (CVD + normal-vision separation) with the dataviz validator. Fixed order, never cycled. */
+  --chart-1: #f57722;
+  --chart-2: #67aded;
+  --chart-3: #2f9e6b;
+  --chart-4: #8b7ad6;
+  --chart-5: #d9a21b;
+  --chart-6: #c2477a;
+  --chart-grid: #e7e7e5;
+  --chart-axis: #5f5f5f;
+}
+
+.dark {
+  --background: #242424;
+  --foreground: #f2f2f2;
+  --surface: #2e2e2e;
+  --surface-2: #393939;
+  --muted: #333333;
+  --muted-foreground: #b8b8b8;
+  --border: #474747;
+  --input: #4f4f4f;
+  --ring: #ff9d2a;
+
+  --accent-soft: rgba(103, 173, 237, 0.16);
+  --primary-soft: rgba(245, 119, 34, 0.16);
+  --success-soft: rgba(47, 158, 107, 0.18);
+  --warning-soft: rgba(245, 182, 34, 0.16);
+  --danger-soft: rgba(217, 70, 59, 0.18);
+  --note: #4a4430;
+  --note-border: #75693c;
+
+  --popover: rgba(46, 46, 46, 0.88);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.2), 0 4px 16px rgba(0, 0, 0, 0.25);
+  --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.25), 0 12px 32px rgba(0, 0, 0, 0.35);
+  --chart-1: #e0661a;
+  --chart-2: #4f93d2;
+  --chart-3: #2e9e6b;
+  --chart-4: #8a78d6;
+  --chart-5: #b8820f;
+  --chart-6: #d2578a;
+  --chart-grid: #3d3d3d;
+  --chart-axis: #b8b8b8;
+}
+
+@theme inline {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-soft: var(--accent-soft);
+  --color-neutral-brand: var(--brand-neutral);
+  --color-dark: var(--brand-dark);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-note: var(--note);
+  --color-note-border: var(--note-border);
+  --color-popover: var(--popover);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: var(--radius);
+  --radius-xl: 16px;
+  --shadow-soft: var(--shadow-soft);
+  --shadow-lift: var(--shadow-lift);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  ::selection {
+    background: var(--brand-secondary);
+    color: var(--brand-dark);
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+}
+
+@layer components {
+  .bg-brand-gradient {
+    background-image: linear-gradient(135deg, var(--brand-primary), var(--brand-secondary));
+  }
+  .glass {
+    background: var(--popover);
+    backdrop-filter: blur(16px) saturate(1.4);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  }
+  .skeleton {
+    background: linear-gradient(90deg, var(--brand-neutral) 0%, #e6e6e6 50%, var(--brand-neutral) 100%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s ease-in-out infinite;
+    opacity: 0.55;
+  }
+  .dark .skeleton {
+    background: linear-gradient(90deg, #3d3d3d 0%, #4a4a4a 50%, #3d3d3d 100%);
+    background-size: 200% 100%;
+    opacity: 1;
+  }
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes typing {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+  40% { transform: translateY(-3px); opacity: 1; }
+}
+
+/* React Flow theming */
+.react-flow__attribution { display: none; }
+.react-flow { --xy-background-color: transparent; }
+.dark .react-flow__controls button { background: var(--surface); border-color: var(--border); fill: var(--foreground); color: var(--foreground); }
+.dark .react-flow__minimap { background: var(--surface); }
+.react-flow__handle { width: 10px; height: 10px; background: var(--brand-primary); border: 2px solid var(--surface); }
+.react-flow__edge-path { stroke: var(--muted-foreground); stroke-width: 1.5; }
+.react-flow__node.selected > div { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

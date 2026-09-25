@@ -1,0 +1,181 @@
+// Webhook normalisation: every channel's inbound payload is converted into one shared shape
+// before it touches the database.
+
+import type { ChannelType } from '../channels.ts'
+import type { Attachment } from '../types.ts'
+
+export interface NormalisedMessage {
+  kind: 'message'
+  channel_type: ChannelType
+  account_external_id: string
+  sender_external_id: string
+  sender_name: string
+  sender_handle: string
+  sender_phone?: string | null
+  sender_email?: string | null
+  text: string
+  attachments: Attachment[]
+  sent_at: string
+}
+
+export interface NormalisedComment {
+  kind: 'comment'
+  channel_type: ChannelType
+  account_external_id: string
+  comment_external_id: string
+  post_external_id: string | null
+  post_title: string
+  author_external_id: string
+  author_name: string
+  text: string
+  parent_external_id: string | null
+  sent_at: string
+}
+
+export type NormalisedEvent = NormalisedMessage | NormalisedComment
+
+/** Converts raw platform payloads (shape varies per platform) into normalised events. */
+export function normaliseWebhook(channel: ChannelType, payload: any): NormalisedEvent[] {
+  const now = new Date().toISOString()
+  switch (channel) {
+    case 'facebook':
+    case 'instagram': {
+      // Meta: { entry: [{ id, messaging: [...], changes: [{ field: 'feed'|'comments', value }] }] }
+      const out: NormalisedEvent[] = []
+      for (const entry of payload?.entry ?? []) {
+        for (const m of entry.messaging ?? []) {
+          if (!m.message) continue
+          out.push({
+            kind: 'message',
+            channel_type: channel,
+            account_external_id: String(entry.id),
+            sender_external_id: String(m.sender?.id),
+            sender_name: m.sender?.name ?? 'Facebook user',
+            sender_handle: m.sender?.username ?? '',
+            text: m.message.text ?? '',
+            attachments: (m.message.attachments ?? []).map((a: any) => ({ type: a.type === 'image' ? 'image' : a.type === 'audio' ? 'audio' : 'file', url: a.payload?.url ?? '', name: a.type })),
+            sent_at: m.timestamp ? new Date(m.timestamp).toISOString() : now,
+          })
+        }
+        for (const c of entry.changes ?? []) {
+          if (c.field !== 'feed' && c.field !== 'comments') continue
+          const v = c.value ?? {}
+          if (v.item && v.item !== 'comment') continue
+          out.push({
+            kind: 'comment',
+            channel_type: channel,
+            account_external_id: String(entry.id),
+            comment_external_id: String(v.comment_id ?? v.id),
+            post_external_id: v.post_id ?? v.media?.id ?? null,
+            post_title: v.post_title ?? 'Post',
+            author_external_id: String(v.from?.id),
+            author_name: v.from?.name ?? v.from?.username ?? 'User',
+            text: v.message ?? v.text ?? '',
+            parent_external_id: v.parent_id ?? null,
+            sent_at: now,
+          })
+        }
+      }
+      return out
+    }
+    case 'whatsapp': {
+      // WhatsApp Cloud API: entry[].changes[].value.messages[] + contacts[]
+      const out: NormalisedEvent[] = []
+      for (const entry of payload?.entry ?? []) {
+        for (const ch of entry.changes ?? []) {
+          const v = ch.value ?? {}
+          const contact = v.contacts?.[0]
+          for (const m of v.messages ?? []) {
+            out.push({
+              kind: 'message',
+              channel_type: 'whatsapp',
+              account_external_id: String(v.metadata?.phone_number_id ?? entry.id),
+              sender_external_id: String(m.from),
+              sender_name: contact?.profile?.name ?? m.from,
+              sender_handle: m.from,
+              sender_phone: `+${m.from}`,
+              text: m.text?.body ?? m.button?.text ?? '',
+              attachments: m.audio ? [{ type: 'audio', url: m.audio.url ?? '', name: 'Voice note', duration: m.audio.duration }] : m.image ? [{ type: 'image', url: m.image.url ?? '', name: 'Image' }] : [],
+              sent_at: m.timestamp ? new Date(Number(m.timestamp) * 1000).toISOString() : now,
+            })
+          }
+        }
+      }
+      return out
+    }
+    case 'telegram': {
+      const m = payload?.message
+      if (!m) return []
+      return [{
+        kind: 'message',
+        channel_type: 'telegram',
+        account_external_id: String(payload.bot_id ?? 'bot'),
+        sender_external_id: String(m.from?.id),
+        sender_name: [m.from?.first_name, m.from?.last_name].filter(Boolean).join(' ') || 'Telegram user',
+        sender_handle: m.from?.username ? `@${m.from.username}` : '',
+        text: m.text ?? m.caption ?? '',
+        attachments: [],
+        sent_at: m.date ? new Date(m.date * 1000).toISOString() : now,
+      }]
+    }
+    case 'sms': {
+      // Twilio-style form payload
+      return [{
+        kind: 'message',
+        channel_type: 'sms',
+        account_external_id: String(payload.To),
+        sender_external_id: String(payload.From),
+        sender_name: String(payload.From),
+        sender_handle: String(payload.From),
+        sender_phone: String(payload.From),
+        text: String(payload.Body ?? ''),
+        attachments: [],
+        sent_at: now,
+      }]
+    }
+    case 'email': {
+      return [{
+        kind: 'message',
+        channel_type: 'email',
+        account_external_id: String(payload.to),
+        sender_external_id: String(payload.from_email),
+        sender_name: payload.from_name ?? payload.from_email,
+        sender_handle: payload.from_email,
+        sender_email: payload.from_email,
+        text: payload.text ?? '',
+        attachments: [],
+        sent_at: now,
+      }]
+    }
+    default: {
+      // Generic shape used by live chat, X, TikTok, YouTube, LinkedIn, GBP, Pinterest mocks
+      if (payload?.kind === 'comment') {
+        return [{
+          kind: 'comment',
+          channel_type: channel,
+          account_external_id: String(payload.account_id ?? ''),
+          comment_external_id: String(payload.id ?? crypto.randomUUID()),
+          post_external_id: payload.post_id ?? null,
+          post_title: payload.post_title ?? 'Post',
+          author_external_id: String(payload.author_id ?? payload.author_name),
+          author_name: payload.author_name ?? 'User',
+          text: payload.text ?? '',
+          parent_external_id: payload.parent_id ?? null,
+          sent_at: now,
+        }]
+      }
+      return [{
+        kind: 'message',
+        channel_type: channel,
+        account_external_id: String(payload?.account_id ?? ''),
+        sender_external_id: String(payload?.sender_id ?? payload?.sender_name ?? 'visitor'),
+        sender_name: payload?.sender_name ?? 'Website visitor',
+        sender_handle: payload?.sender_handle ?? '',
+        sender_email: payload?.email ?? null,
+        text: payload?.text ?? '',
+        attachments: payload?.attachments ?? [],
+        sent_at: now,
+      }]
+    }
+  }
+}
