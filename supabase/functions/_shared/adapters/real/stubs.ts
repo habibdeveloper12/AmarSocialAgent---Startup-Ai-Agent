@@ -4,7 +4,7 @@
 // Fill these in per provider — no UI or handler changes are required.
 
 import type { AdPlatform, ChannelType } from '../../core/channels.ts'
-import type { AdsAdapter, ChannelAdapter, EmbeddingAdapter, TelephonyAdapter } from '../../core/adapters/types.ts'
+import type { AdsAdapter, ChannelAdapter, TelephonyAdapter } from '../../core/adapters/types.ts'
 
 const todo = (what: string): never => {
   throw new Error(`${what} is not implemented yet. Set the matching ADAPTER_MODE_* secret to "mock" or implement it in _shared/adapters/real/stubs.ts`)
@@ -69,9 +69,4 @@ export const realTelephony: TelephonyAdapter = {
   placeCall: async () => todo('Telephony outbound call'),
   sendSms: async () => todo('Telephony SMS'),
   analyseCall: async () => todo('Call analysis'),
-}
-
-export const realEmbeddings: EmbeddingAdapter = {
-  // Must return EMBEDDING_DIM (1024) floats to match knowledge_items.embedding.
-  embed: async () => todo('Embedding provider'),
 }

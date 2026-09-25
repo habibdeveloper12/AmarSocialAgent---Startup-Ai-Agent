@@ -233,14 +233,16 @@ otp_length = 6
 otp_expiry = 3600
 
 # Use a production-ready SMTP server
-# [auth.email.smtp]
-# enabled = true
-# host = "smtp.sendgrid.net"
-# port = 587
-# user = "apikey"
-# pass = "env(SENDGRID_API_KEY)"
-# admin_email = "admin@email.com"
-# sender_name = "Admin"
+# Brevo SMTP for auth emails (invites, password resets). Credentials come from supabase/.env (gitignored).
+# Set enabled = false to catch emails in the local Mailpit inbox (http://localhost:54324) instead.
+[auth.email.smtp]
+enabled = true
+host = "smtp-relay.brevo.com"
+port = 587
+user = "env(SMTP_USER)"
+pass = "env(SMTP_PASS)"
+admin_email = "mail@eoncodigital.com"
+sender_name = "AmarSocial"
 
 # Uncomment to customize email template
 # [auth.email.template.invite]

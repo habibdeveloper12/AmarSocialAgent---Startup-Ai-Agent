@@ -79,7 +79,7 @@ export async function generateAiReply(ctx: HandlerContext, input: AiReplyInput):
 
   const needsAi = !walk || walk.needsAiAnswer
   if (needsAi) {
-    const embedding = await adapters.embeddings.embed(input.message)
+    const embedding = await adapters.embeddings.embed(input.message, 'query')
     const matches = await db.matchKnowledge(agent.id, embedding, 4)
     knowledge = matches.map((m) => ({ id: m.id, title: m.title, type: m.type, similarity: Math.round(m.similarity * 100) / 100 }))
     const system = buildSystemPrompt(agent, workspace, matches)

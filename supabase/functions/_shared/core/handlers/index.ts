@@ -19,7 +19,7 @@ export interface CallerInfo {
 type Handler = (ctx: HandlerContext, body: any, caller: CallerInfo) => Promise<unknown>
 
 async function embedAndStore(ctx: HandlerContext, item: Partial<KnowledgeItem>) {
-  const embedding = await ctx.adapters.embeddings.embed(`${item.title}\n${item.content}`)
+  const embedding = await ctx.adapters.embeddings.embed(`${item.title}\n${item.content}`, 'document')
   return { ...item, embedding, status: 'ready' as const, tokens: Math.ceil((item.content ?? '').length / 4) }
 }
 
