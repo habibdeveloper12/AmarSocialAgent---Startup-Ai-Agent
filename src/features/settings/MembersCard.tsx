@@ -35,7 +35,7 @@ export function MembersCard() {
         email: m.profile?.email ?? '',
         teams: (teamsQ.data ?? []).filter((t) => t.member_ids.includes(m.user_id)),
       })),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
     [members, teamsQ.data],
   )
   const ownerCount = rows.filter((m) => m.role === 'owner' && m.status === 'active').length
