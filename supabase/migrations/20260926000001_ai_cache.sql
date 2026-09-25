@@ -23,3 +23,4 @@ language sql security definer set search_path = public as $$
   update ai_cache set hits = hits + 1, last_hit_at = now() where key = k;
 $$;
 revoke execute on function public.ai_cache_hit(text) from public, anon, authenticated;
+grant execute on function public.ai_cache_hit(text) to service_role;

@@ -113,7 +113,14 @@ export const HANDLERS: Record<string, Handler> = {
       return row
     }
     const items = await ctx.db.list('knowledge_items', { filters: [f.eq('agent_id', body.agentId)] })
-    for (const it of items) await ctx.db.update('knowledge_items', it.id, await embedAndStore(ctx, it))
+    const { embeddings } = ctx.adapters
+    // One batched provider request (unchanged items come from the embedding cache) instead of one per item.
+    const vectors = embeddings.embedBatch
+      ? await embeddings.embedBatch(items.map((it) => `${it.title}\n${it.content}`), 'document')
+      : await Promise.all(items.map((it) => embeddings.embed(`${it.title}\n${it.content}`, 'document')))
+    for (const [i, it] of items.entries()) {
+      await ctx.db.update('knowledge_items', it.id, { embedding: vectors[i], status: 'ready', tokens: Math.ceil(it.content.length / 4) })
+    }
     await ctx.db.update('ai_agents', body.agentId, { last_trained_at: nowIso() })
     return { retrained: items.length }
   },

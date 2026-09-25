@@ -48,6 +48,8 @@ export interface LlmAdapter {
 export interface EmbeddingAdapter {
   /** `kind` lets real providers tune the vector for a search query vs a stored knowledge document. */
   embed(text: string, kind?: 'query' | 'document'): Promise<number[]>
+  /** Optional: many texts in one provider request (used by retrain to stay within rate limits). */
+  embedBatch?(texts: string[], kind?: 'query' | 'document'): Promise<number[][]>
 }
 
 export interface AdsAdapter {

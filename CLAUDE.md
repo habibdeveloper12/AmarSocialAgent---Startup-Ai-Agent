@@ -5,6 +5,8 @@ Multi-tenant social media, messaging, AI sales/voice and ads SaaS. React 19 + TS
 ## Running
 - `npm run dev` → http://localhost:5180. `.env.local` `VITE_DATA_MODE=demo` runs fully in-browser; `supabase` uses local Supabase (`npx supabase start`, `npx supabase db reset`, `npm run fn:serve`).
 - Demo logins (password `Demo1234!`): owner@, admin@, manager@, agent@, agent2@, viewer@ `amarsocialchat.demo`.
+- Hosted Supabase: `supabase db push` can fail (no DB password / temp login role) — apply migrations with `node scripts/apply-migrations.mjs <ref> supabase/migrations`. Deploy Edge Functions one at a time (`npx supabase functions deploy <name> --use-api`); the bulk deploy hits a TransportError. Secrets: `npx supabase secrets set --env-file supabase/functions/.env`.
+- Real AI (server-only secrets in `supabase/functions/.env`, gitignored): `LLM_PROVIDER=gemini|anthropic`, Voyage embeddings, all behind the `ai_cache` response/embedding cache (`_shared/adapters/cache.ts`). Never expose keys via `VITE_*`.
 - `npx tsc -b --noEmit` must stay clean. `npm run seed:sql` regenerates `supabase/seed.sql` after changing `core/seed.ts`.
 - Screenshots: `MSYS_NO_PATHCONV=1 node scripts/shot.mjs <outDir> [--dark] [--mobile] /route ...` (logs in as the demo owner, reports console errors).
 
