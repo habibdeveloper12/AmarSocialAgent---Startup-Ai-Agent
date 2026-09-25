@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
 import { ArrowRight, Bot, Inbox, Megaphone, Phone } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
@@ -7,7 +8,7 @@ import { DEMO_PASSWORD, DEMO_USERS } from '@shared/demoUsers.ts'
 import { Logo } from '@/app/shell/Sidebar'
 import { useSession } from '@/app/session'
 import { Button } from '@/components/ui/button'
-import { Avatar } from '@/components/ui/form-controls'
+import { Avatar, Select } from '@/components/ui/form-controls'
 import { Badge, Field, Input } from '@/components/ui/primitives'
 
 function AuthShell({ children }: { children: ReactNode }) {
@@ -191,17 +192,50 @@ export function ForgotPasswordPage() {
   )
 }
 
+const INDUSTRIES = ['Dental', 'Medical & allied health', 'Beauty & wellness', 'Solar & energy', 'Trades & home services', 'Real estate', 'Hospitality', 'Retail & e-commerce', 'Education', 'Marketing agency', 'Other'].map((v) => ({ value: v, label: v }))
+const TIMEZONES = ['Australia/Sydney', 'Australia/Melbourne', 'Australia/Brisbane', 'Australia/Adelaide', 'Australia/Perth', 'Australia/Darwin', 'Australia/Hobart', 'Pacific/Auckland', 'Asia/Dhaka', 'Asia/Kolkata', 'Asia/Singapore', 'Europe/London', 'America/New_York']
+  .map((v) => ({ value: v, label: v.replace('_', ' ').replace('/', ' / ') }))
+
 export function OnboardingPage() {
-  const { user, workspaces, signOut } = useSession()
+  const { user, workspaces, signOut, backend } = useSession()
+  const qc = useQueryClient()
+  const navigate = useNavigate()
+  const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const [businessName, setBusinessName] = useState('')
+  const [industry, setIndustry] = useState('Other')
+  const [timezone, setTimezone] = useState(TIMEZONES.some((t) => t.value === browserTz) ? browserTz : 'Australia/Sydney')
+  const [loading, setLoading] = useState(false)
   if (!user) return <Navigate to="/login" replace />
   if (workspaces.length) return <Navigate to="/" replace />
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+    try {
+      await backend.invoke('onboard', { businessName: businessName.trim(), industry, timezone })
+      await qc.invalidateQueries()
+      toast.success(`${businessName.trim()} is ready`, { description: 'Your 14-day free trial has started. Connect your first channel to begin.' })
+      navigate('/channels', { replace: true })
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not create your business')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   return (
     <AuthShell>
-      <h1 className="text-2xl font-bold tracking-tight">You’re almost there</h1>
-      <p className="mt-2 text-sm text-muted-foreground">
-        Your account isn’t a member of any workspace yet. Ask a workspace admin to invite <strong className="text-foreground">{user.email}</strong>, or log in with a demo account to explore.
+      <h1 className="text-2xl font-bold tracking-tight">Set up your business</h1>
+      <p className="mt-1 text-sm text-muted-foreground">
+        This creates your workspace for <strong className="text-foreground">{user.email}</strong>. Invited by a team? Ask them to add you instead.
       </p>
-      <Button variant="outline" className="mt-6" onClick={() => signOut()}>Log out</Button>
+      <form onSubmit={submit} className="mt-7 space-y-4">
+        <Field label="Business name" htmlFor="ob-name"><Input id="ob-name" required minLength={2} value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder="e.g. Harbour Smile Dental" autoFocus /></Field>
+        <Field label="Industry"><Select value={industry} onValueChange={setIndustry} options={INDUSTRIES} aria-label="Industry" /></Field>
+        <Field label="Time zone" hint="Used for business hours and scheduling posts."><Select value={timezone} onValueChange={setTimezone} options={TIMEZONES} aria-label="Time zone" /></Field>
+        <Button type="submit" className="w-full" loading={loading} disabled={businessName.trim().length < 2}>Create my workspace<ArrowRight /></Button>
+      </form>
+      <Button variant="ghost" size="sm" className="mt-4 self-start" onClick={() => signOut()}>Log out</Button>
     </AuthShell>
   )
 }

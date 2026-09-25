@@ -126,7 +126,7 @@ async function demoBackend(): Promise<Backend> {
   })
 
   // Handlers that the server runs with the service role (after a role check) get the unscoped store here too.
-  const SERVICE_HANDLERS = new Set(['simulate', 'post-scheduler', 'ads-sync', 'oauth-connect', 'workspace-create', 'team'])
+  const SERVICE_HANDLERS = new Set(['simulate', 'post-scheduler', 'ads-sync', 'oauth-connect', 'workspace-create', 'team', 'onboard'])
 
   // Demo stand-in for Supabase auth.admin.inviteUserByEmail: an account + profile, no email is sent.
   async function inviteUser(email: string, fullName: string) {

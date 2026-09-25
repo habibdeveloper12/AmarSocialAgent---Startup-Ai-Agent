@@ -28,6 +28,8 @@ interface HandlerConfig {
   /** 'user' = caller JWT + RLS; 'service' = service role after a role check on body.workspaceId */
   db: 'user' | 'service'
   minRole: Role
+  /** Handler runs for any signed-in user without a workspace role check (e.g. onboarding). */
+  noWorkspace?: boolean
 }
 
 const CONFIG: Record<string, HandlerConfig> = {
@@ -49,6 +51,8 @@ const CONFIG: Record<string, HandlerConfig> = {
   'workspace-create': { db: 'service', minRole: 'owner' },
   // Any member may revoke their own session; the handler checks admin for invites and others' sessions.
   team: { db: 'service', minRole: 'viewer' },
+  // Self-serve sign-up: the caller has no workspace yet, so there is no role to check (the handler limits one business per account).
+  onboard: { db: 'service', minRole: 'viewer', noWorkspace: true },
 }
 
 async function inviteUser(email: string, fullName: string): Promise<string> {
@@ -93,7 +97,7 @@ export function serveHandler(name: string) {
       const { data: auth } = await userClient.auth.getUser(token)
       if (!auth?.user) return json({ error: 'Not signed in' }, 401)
 
-      if (cfg.db === 'service' || body.workspaceId) {
+      if (!cfg.noWorkspace && (cfg.db === 'service' || body.workspaceId)) {
         if (!body.workspaceId) return json({ error: 'workspaceId is required' }, 400)
         const { data: ok } = await userClient.rpc('has_role', { ws: body.workspaceId, min_role: cfg.minRole })
         if (!ok) return json({ error: `This action needs the ${cfg.minRole} role or higher` }, 403)
