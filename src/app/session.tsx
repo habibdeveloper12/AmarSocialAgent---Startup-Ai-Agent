@@ -24,6 +24,8 @@ interface SessionCtx {
   signOut: () => Promise<void>
   can: (p: Permission) => boolean
   loadingWorkspace: boolean
+  /** Platform super-admin (sees every workspace at /admin). */
+  isPlatformAdmin: boolean
 }
 
 const Ctx = createContext<SessionCtx | null>(null)
@@ -83,6 +85,7 @@ export function SessionProvider({ backend, children }: { backend: Backend; child
 
   const role = (membersQ.data?.find((m) => m.user_id === user?.id)?.role as Role | undefined) ?? null
   useEffect(() => setMonitoringUser(user?.id ?? null, workspace?.id), [user?.id, workspace?.id])
+  const adminQ = useQuery({ queryKey: ['platform_admin', user?.id], enabled: !!user, staleTime: Infinity, queryFn: () => backend.auth.isPlatformAdmin() })
 
   const switchWorkspace = useCallback(
     (id: string) => {
@@ -109,6 +112,7 @@ export function SessionProvider({ backend, children }: { backend: Backend; child
     signOut: () => backend.auth.signOut(),
     can: (p) => can(role, p),
     loadingWorkspace: !!user && (workspacesQ.isLoading || membersQ.isLoading),
+    isPlatformAdmin: adminQ.data === true,
   }
 
   if (user === undefined) return null

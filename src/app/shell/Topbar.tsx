@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
-  Bell, Building2, Check, ChevronsUpDown, FlaskConical, LogOut, Megaphone, MessageCircle, MessageSquareText, Menu, Moon, Phone, Plus, Search, Settings, Sun, User,
+  Bell, Building2, Check, ChevronsUpDown, FlaskConical, LogOut, Megaphone, MessageCircle, MessageSquareText, Menu, Moon, Phone, Plus, Search, Settings, ShieldCheck, Sun, User,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -162,7 +162,7 @@ function Notifications() {
 }
 
 function UserMenu() {
-  const { profile, role, signOut, user, backend } = useSession()
+  const { profile, role, signOut, user, backend, isPlatformAdmin } = useSession()
   const { resolved, toggle } = useTheme()
   const navigate = useNavigate()
   const name = profile?.full_name || user?.email || 'You'
@@ -188,6 +188,7 @@ function UserMenu() {
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => navigate('/settings?tab=profile')}><User /> My profile</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => navigate('/settings')}><Settings /> Workspace settings</DropdownMenuItem>
+        {isPlatformAdmin && <DropdownMenuItem onSelect={() => navigate('/admin')}><ShieldCheck /> Platform admin</DropdownMenuItem>}
         <DropdownMenuItem onSelect={(e) => { e.preventDefault(); toggle() }}>
           {resolved === 'dark' ? <Sun /> : <Moon />} {resolved === 'dark' ? 'Light mode' : 'Dark mode'}
         </DropdownMenuItem>

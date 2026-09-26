@@ -28,6 +28,7 @@ export interface Backend {
     resetPassword(email: string): Promise<void>
     /** Sets a new password for the signed-in user (after following a reset link). */
     updatePassword(password: string): Promise<void>
+    isPlatformAdmin(): Promise<boolean>
     onChange(cb: (user: SessionUser | null) => void): () => void
   }
   invoke<T = unknown>(fn: string, body: Record<string, unknown>): Promise<T>
@@ -38,6 +39,12 @@ const env = import.meta.env
 export const DATA_MODE: DataMode = (env.VITE_DATA_MODE as DataMode) === 'supabase' ? 'supabase' : 'demo'
 /** Simulate buttons and the demo-login panel. Always on in demo mode; off against a real backend unless VITE_DEMO_TOOLS=true. */
 export const DEMO_TOOLS = DATA_MODE === 'demo' || env.VITE_DEMO_TOOLS === 'true'
+/** One-click demo role logins on the login page (testing). Turn off before launch: VITE_DEMO_LOGINS=false. */
+export const DEMO_LOGINS = DEMO_TOOLS || env.VITE_DEMO_LOGINS === 'true'
+/** Demo super-admin button: only in local dev builds, and only when its password is set in .env.local. */
+export const DEMO_SUPERADMIN = env.DEV && env.VITE_DEMO_SUPERADMIN_EMAIL && env.VITE_DEMO_SUPERADMIN_PASSWORD
+  ? { email: env.VITE_DEMO_SUPERADMIN_EMAIL as string, password: env.VITE_DEMO_SUPERADMIN_PASSWORD as string }
+  : null
 
 // ─── Supabase ──────────────────────────────────────────────────────────────
 function supabaseBackend(): Backend {
@@ -72,6 +79,10 @@ function supabaseBackend(): Backend {
       async updatePassword(password) {
         const { error } = await client.auth.updateUser({ password })
         if (error) throw new Error(error.message)
+      },
+      async isPlatformAdmin() {
+        const { data } = await client.rpc('is_platform_admin')
+        return data === true
       },
       onChange(cb) {
         const { data } = client.auth.onAuthStateChange((_e, session) => cb(toUser(session?.user)))
@@ -178,6 +189,9 @@ async function demoBackend(): Promise<Backend> {
       },
       async updatePassword() {
         throw new Error('Passwords cannot be changed in demo mode.')
+      },
+      async isPlatformAdmin() {
+        return false
       },
       onChange(cb) {
         listeners.add(cb)

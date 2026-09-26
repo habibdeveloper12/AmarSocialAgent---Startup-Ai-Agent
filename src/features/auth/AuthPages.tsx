@@ -1,13 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
-import { ArrowRight, Bot, Inbox, Megaphone, Phone } from 'lucide-react'
+import { ArrowRight, Bot, Inbox, Megaphone, Phone, ShieldCheck } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { DEMO_PASSWORD, DEMO_USERS } from '@shared/demoUsers.ts'
 import { Logo } from '@/app/shell/Sidebar'
 import { useSession } from '@/app/session'
-import { DEMO_TOOLS } from '@/data/backend'
+import { DEMO_LOGINS, DEMO_SUPERADMIN } from '@/data/backend'
 import { Button } from '@/components/ui/button'
 import { Avatar, Select } from '@/components/ui/form-controls'
 import { Badge, Field, Input } from '@/components/ui/primitives'
@@ -62,13 +62,16 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState<string | null>(null)
   const from = (location.state as { from?: string } | null)?.from ?? '/'
-  if (user) return <Navigate to={from} replace />
+  // Where the current sign-in should land: the session updates (and re-renders this page) before signIn resolves.
+  const [target, setTarget] = useState<string | null>(null)
+  if (user) return <Navigate to={target ?? from} replace />
 
-  const signIn = async (em: string, pw: string, key: string) => {
+  const signIn = async (em: string, pw: string, key: string, to = from) => {
     setLoading(key)
+    setTarget(to)
     try {
       await backend.auth.signIn(em, pw)
-      navigate(from, { replace: true })
+      navigate(to, { replace: true })
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Could not log in')
     } finally {
@@ -97,13 +100,28 @@ export function LoginPage() {
         New here? <Link to="/signup" className="font-medium text-[#2b6cb0] hover:underline dark:text-accent">Create an account</Link>
       </p>
 
-      {DEMO_TOOLS && <div className="mt-8 rounded-2xl border border-border bg-surface p-4 shadow-soft">
+      {DEMO_LOGINS && <div className="mt-8 rounded-2xl border border-border bg-surface p-4 shadow-soft">
         <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold">Explore the demo</span>
-          <Badge variant="info">{backend.mode === 'demo' ? 'Demo mode' : 'Seeded users'}</Badge>
+          <span className="text-sm font-semibold">Test accounts</span>
+          <Badge variant="info">{backend.mode === 'demo' ? 'Demo mode' : 'Demo business'}</Badge>
         </div>
-        <p className="mt-1 text-xs text-muted-foreground">Log in as a seeded team member to see each role’s permissions.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Log in as each role to test its permissions. These accounts only see the demo businesses.</p>
         <div className="mt-3 space-y-1.5">
+          {DEMO_SUPERADMIN && backend.mode === 'supabase' && (
+            <button
+              onClick={() => signIn(DEMO_SUPERADMIN!.email, DEMO_SUPERADMIN!.password, 'superadmin', '/admin')}
+              disabled={!!loading}
+              className="group flex w-full items-center gap-3 rounded-xl border border-dashed border-primary/60 bg-primary-soft/60 px-2 py-1.5 text-left transition hover:bg-primary-soft disabled:opacity-60"
+            >
+              <span className="flex size-7.5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"><ShieldCheck className="size-4" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">Platform super-admin</span>
+                <span className="block truncate text-xs text-muted-foreground">All businesses · this computer only</span>
+              </span>
+              <Badge variant="primary">Superadmin</Badge>
+              <ArrowRight className={`size-4 text-muted-foreground transition group-hover:translate-x-0.5 ${loading === 'superadmin' ? 'animate-pulse' : ''}`} />
+            </button>
+          )}
           {DEMO_USERS.map((u) => (
             <button
               key={u.email}
@@ -254,7 +272,7 @@ const TIMEZONES = ['Australia/Sydney', 'Australia/Melbourne', 'Australia/Brisban
   .map((v) => ({ value: v, label: v.replace('_', ' ').replace('/', ' / ') }))
 
 export function OnboardingPage() {
-  const { user, workspaces, signOut, backend } = useSession()
+  const { user, workspaces, signOut, backend, isPlatformAdmin } = useSession()
   const qc = useQueryClient()
   const navigate = useNavigate()
   const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -292,7 +310,10 @@ export function OnboardingPage() {
         <Field label="Time zone" hint="Used for business hours and scheduling posts."><Select value={timezone} onValueChange={setTimezone} options={TIMEZONES} aria-label="Time zone" /></Field>
         <Button type="submit" className="w-full" loading={loading} disabled={businessName.trim().length < 2}>Create my workspace<ArrowRight /></Button>
       </form>
-      <Button variant="ghost" size="sm" className="mt-4 self-start" onClick={() => signOut()}>Log out</Button>
+      <div className="mt-4 flex gap-2">
+        {isPlatformAdmin && <Button variant="outline" size="sm" onClick={() => navigate('/admin')}><ShieldCheck />Platform admin</Button>}
+        <Button variant="ghost" size="sm" onClick={() => signOut()}>Log out</Button>
+      </div>
     </AuthShell>
   )
 }

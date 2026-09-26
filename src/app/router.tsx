@@ -17,7 +17,8 @@ const Analytics = lazy(() => import('@/features/analytics'))
 const Integrations = lazy(() => import('@/features/integrations'))
 const Settings = lazy(() => import('@/features/settings'))
 const Billing = lazy(() => import('@/features/billing'))
-const PrivacyPage = lazy(() => import('@/features/legal/PrivacyPage'))
+const PlatformAdmin = lazy(() => import('@/features/admin'))
+const PrivacyPage =lazy(() => import('@/features/legal/PrivacyPage'))
 const TermsPage = lazy(() => import('@/features/legal/TermsPage'))
 const DataDeletionPage = lazy(() => import('@/features/legal/DataDeletionPage'))
 
@@ -26,6 +27,7 @@ export const router = createBrowserRouter([
   { path: '/signup', element: <SignUpPage /> },
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
   { path: '/reset-password', element: <ResetPasswordPage /> },
+  { path: '/admin', element: <Suspense fallback={null}><PlatformAdmin /></Suspense> },
   { path: '/privacy', element: <Suspense fallback={null}><PrivacyPage /></Suspense> },
   { path: '/terms', element: <Suspense fallback={null}><TermsPage /></Suspense> },
   { path: '/data-deletion', element: <Suspense fallback={null}><DataDeletionPage /></Suspense> },
