@@ -26,6 +26,8 @@ export interface Backend {
     signUp(email: string, password: string, fullName: string): Promise<SessionUser | null>
     signOut(): Promise<void>
     resetPassword(email: string): Promise<void>
+    /** Sets a new password for the signed-in user (after following a reset link). */
+    updatePassword(password: string): Promise<void>
     onChange(cb: (user: SessionUser | null) => void): () => void
   }
   invoke<T = unknown>(fn: string, body: Record<string, unknown>): Promise<T>
@@ -53,15 +55,20 @@ function supabaseBackend(): Backend {
         return toUser(data.user)!
       },
       async signUp(email, password, fullName) {
-        const { data, error } = await client.auth.signUp({ email, password, options: { data: { full_name: fullName } } })
+        const { data, error } = await client.auth.signUp({ email, password, options: { data: { full_name: fullName }, emailRedirectTo: `${location.origin}/onboarding` } })
         if (error) throw new Error(error.message)
-        return toUser(data.user)
+        // With email confirmation on there is no session yet: the user must click the emailed link first.
+        return data.session ? toUser(data.user) : null
       },
       async signOut() {
         await client.auth.signOut()
       },
       async resetPassword(email) {
-        const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/login` })
+        const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/reset-password` })
+        if (error) throw new Error(error.message)
+      },
+      async updatePassword(password) {
+        const { error } = await client.auth.updateUser({ password })
         if (error) throw new Error(error.message)
       },
       onChange(cb) {
@@ -166,6 +173,9 @@ async function demoBackend(): Promise<Backend> {
       },
       async resetPassword() {
         await new Promise((r) => setTimeout(r, 400))
+      },
+      async updatePassword() {
+        throw new Error('Passwords cannot be changed in demo mode.')
       },
       onChange(cb) {
         listeners.add(cb)

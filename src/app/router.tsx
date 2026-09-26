@@ -1,6 +1,6 @@
 import { lazy } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router-dom'
-import { ForgotPasswordPage, LoginPage, OnboardingPage, SignUpPage } from '@/features/auth/AuthPages'
+import { ForgotPasswordPage, LoginPage, OnboardingPage, ResetPasswordPage, SignUpPage } from '@/features/auth/AuthPages'
 import { AppLayout } from './shell/AppLayout'
 
 // Each module owns its sub-routes (e.g. /inbox/:id) with a nested <Routes>.
@@ -22,6 +22,7 @@ export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/signup', element: <SignUpPage /> },
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
+  { path: '/reset-password', element: <ResetPasswordPage /> },
   { path: '/onboarding', element: <OnboardingPage /> },
   {
     path: '/',

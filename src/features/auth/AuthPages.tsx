@@ -132,8 +132,13 @@ export function SignUpPage() {
     setLoading(true)
     try {
       const u = await backend.auth.signUp(email, password, name)
-      toast.success(u ? 'Account created — welcome!' : 'Check your email to confirm your account')
-      navigate(u ? '/onboarding' : '/login')
+      if (u) {
+        toast.success('Account created — welcome!')
+        navigate('/onboarding')
+      } else {
+        toast.success('Check your email', { description: `We sent a confirmation link to ${email}. Click it to finish creating your account.`, duration: 10000 })
+        navigate('/login')
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not sign up')
     } finally {
@@ -192,7 +197,50 @@ export function ForgotPasswordPage() {
   )
 }
 
-const INDUSTRIES = ['Dental', 'Medical & allied health', 'Beauty & wellness', 'Solar & energy', 'Trades & home services', 'Real estate', 'Hospitality', 'Retail & e-commerce', 'Education', 'Marketing agency', 'Other'].map((v) => ({ value: v, label: v }))
+// Reached from the password-reset email: the link signs the user in, then they choose a new password here.
+export function ResetPasswordPage() {
+  const { user, backend } = useSession()
+  const navigate = useNavigate()
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [loading, setLoading] = useState(false)
+  const mismatch = confirm.length > 0 && confirm !== password
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (password !== confirm) return
+    setLoading(true)
+    try {
+      await backend.auth.updatePassword(password)
+      toast.success('Password updated')
+      navigate('/', { replace: true })
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not update password')
+    } finally {
+      setLoading(false)
+    }
+  }
+  return (
+    <AuthShell>
+      <h1 className="text-2xl font-bold tracking-tight">Choose a new password</h1>
+      {user ? (
+        <>
+          <p className="mt-1 text-sm text-muted-foreground">For <strong className="text-foreground">{user.email}</strong>.</p>
+          <form onSubmit={submit} className="mt-7 space-y-4">
+            <Field label="New password" hint="At least 8 characters." htmlFor="rp-pw"><Input id="rp-pw" type="password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" autoFocus /></Field>
+            <Field label="Confirm password" hint={mismatch ? 'Passwords don’t match.' : undefined} htmlFor="rp-pw2"><Input id="rp-pw2" type="password" minLength={8} required value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" /></Field>
+            <Button type="submit" className="w-full" loading={loading} disabled={password.length < 8 || password !== confirm}>Update password</Button>
+          </form>
+        </>
+      ) : (
+        <p className="mt-3 text-sm text-muted-foreground">
+          This reset link has expired or was already used. <Link to="/forgot-password" className="font-medium text-[#2b6cb0] hover:underline dark:text-accent">Request a new one</Link>.
+        </p>
+      )}
+    </AuthShell>
+  )
+}
+
+const INDUSTRIES =['Dental', 'Medical & allied health', 'Beauty & wellness', 'Solar & energy', 'Trades & home services', 'Real estate', 'Hospitality', 'Retail & e-commerce', 'Education', 'Marketing agency', 'Other'].map((v) => ({ value: v, label: v }))
 const TIMEZONES = ['Australia/Sydney', 'Australia/Melbourne', 'Australia/Brisbane', 'Australia/Adelaide', 'Australia/Perth', 'Australia/Darwin', 'Australia/Hobart', 'Pacific/Auckland', 'Asia/Dhaka', 'Asia/Kolkata', 'Asia/Singapore', 'Europe/London', 'America/New_York']
   .map((v) => ({ value: v, label: v.replace('_', ' ').replace('/', ' / ') }))
 
