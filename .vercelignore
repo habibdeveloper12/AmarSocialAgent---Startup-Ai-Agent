@@ -1,0 +1,10 @@
+# Never upload local secrets or build artefacts to Vercel. Production env vars are set in the Vercel project.
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+node_modules
+dist
+supabase/.temp
+.claude

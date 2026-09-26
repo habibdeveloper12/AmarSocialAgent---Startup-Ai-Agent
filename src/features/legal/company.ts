@@ -8,6 +8,7 @@ export const COMPANY = {
   privacyEmail: 'mail@eoncodigital.com',
   jurisdiction: 'New South Wales, Australia',
   website: 'https://eoncodigital.com',
+  appUrl: 'https://app.eoncodigital.com',
   /** Where the primary database is hosted (Supabase region). */
   dataRegion: 'India (Mumbai)',
   lastUpdated: '26 September 2026',
