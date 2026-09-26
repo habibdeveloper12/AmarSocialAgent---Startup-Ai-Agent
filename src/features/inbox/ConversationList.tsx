@@ -16,6 +16,7 @@ import { Avatar, Checkbox } from '@/components/ui/form-controls'
 import { Popover, PopoverContent, PopoverTrigger, Tooltip } from '@/components/ui/overlays'
 import { Input, Skeleton } from '@/components/ui/primitives'
 import { useInfiniteList, useInvoke, useList, useMemberLookup } from '@/data/hooks'
+import { DEMO_TOOLS } from '@/data/backend'
 import { permissionHint } from '@/lib/permissions'
 import { cn, fmt } from '@/lib/utils'
 import { matchesView, VIEWS, viewFilters, type InboxView } from './lib'
@@ -114,13 +115,13 @@ export function ConversationList({ selectedId, onSelect }: { selectedId: string 
       <div className="space-y-3 border-b border-border/70 px-4 pb-3 pt-4">
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-lg font-bold tracking-tight">Inbox</h1>
-          <Tooltip content={can('simulate.run') ? 'Simulate a customer message arriving on a random channel' : permissionHint('simulate.run')}>
+          {DEMO_TOOLS && <Tooltip content={can('simulate.run') ? 'Simulate a customer message arriving on a random channel' : permissionHint('simulate.run')}>
             <span>
               <Button size="sm" variant="soft" loading={simulate.isPending} disabled={!can('simulate.run')} onClick={() => simulate.mutate({ kind: 'message' })}>
                 <MessageSquarePlus /> Simulate inbound
               </Button>
             </span>
-          </Tooltip>
+          </Tooltip>}
         </div>
         <div className="flex gap-2">
           <div className="relative flex-1">
@@ -236,6 +237,8 @@ export function ConversationList({ selectedId, onSelect }: { selectedId: string 
             action={
               term || activeFilters ? (
                 <Button size="sm" variant="outline" onClick={() => { setSearch(''); setChannels([]); setTag(null) }}>Clear filters</Button>
+              ) : !DEMO_TOOLS ? (
+                <Button size="sm" variant="outline" onClick={() => navigate('/channels')}>Connect a channel</Button>
               ) : (
                 <Button size="sm" disabled={!can('simulate.run')} onClick={() => simulate.mutate({ kind: 'message' })}><MessageSquarePlus /> Simulate a message</Button>
               )

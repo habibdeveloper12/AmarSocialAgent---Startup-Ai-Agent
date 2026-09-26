@@ -1,7 +1,7 @@
 // Mocked OAuth connect / reconnect flow: explain → provider consent → pick account → connected.
 
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check, CheckCircle2, ExternalLink, Loader2, Lock, ShieldCheck, Users } from 'lucide-react'
+import { Check, CheckCircle2, Clock, ExternalLink, Loader2, Lock, ShieldCheck, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CHANNELS, type ChannelType } from '@shared/channels.ts'
@@ -10,6 +10,7 @@ import { ChannelIcon } from '@/components/channel'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogFooter } from '@/components/ui/overlays'
 import { Skeleton } from '@/components/ui/primitives'
+import { DEMO_TOOLS } from '@/data/backend'
 import { useInvoke } from '@/data/hooks'
 import { cn, fmt } from '@/lib/utils'
 import { requestedPermissions } from './channelUtils'
@@ -126,12 +127,20 @@ export function ConnectDialog({ type, channel, open, onOpenChange }: { type: Cha
                     Access tokens are encrypted at rest and never shown in the app. You can disconnect at any time from this page or from your {def.shortLabel} settings.
                   </div>
                   {def.windowPolicy && <p className="text-xs text-muted-foreground"><span className="font-semibold text-foreground">Messaging window:</span> {def.windowPolicy}</p>}
+                  {!DEMO_TOOLS && (
+                    <div className="flex items-start gap-2.5 rounded-xl bg-accent-soft p-3 text-sm">
+                      <Clock className="mt-0.5 size-4 shrink-0" />
+                      <span><span className="font-semibold">Coming soon.</span> We’re finishing the official {def.shortLabel} integration and approval. We’ll email you as soon as you can connect.</span>
+                    </div>
+                  )}
                 </DialogBody>
                 <DialogFooter>
-                  <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
-                  <Button onClick={() => setStep('consent')}>
-                    Continue with {def.shortLabel} <ExternalLink />
-                  </Button>
+                  <Button variant="ghost" onClick={() => onOpenChange(false)}>{DEMO_TOOLS ? 'Cancel' : 'Close'}</Button>
+                  {DEMO_TOOLS && (
+                    <Button onClick={() => setStep('consent')}>
+                      Continue with {def.shortLabel} <ExternalLink />
+                    </Button>
+                  )}
                 </DialogFooter>
               </>
             )}

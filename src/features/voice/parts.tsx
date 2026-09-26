@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/overlays'
 import { Badge } from '@/components/ui/primitives'
 import { useInvoke } from '@/data/hooks'
+import { DEMO_TOOLS } from '@/data/backend'
 import { permissionHint } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import { OUTCOMES, SENTIMENT } from './lib'
@@ -50,6 +51,7 @@ export function SimulateCallButton({ voiceAgentId, variant = 'outline', size, op
   const navigate = useNavigate()
   const sim = useSimulateCall()
   const allowed = can('voice.call')
+  if (!DEMO_TOOLS) return null
   return (
     <Tooltip content={allowed ? 'Create a realistic AI call with transcript, summary and outcome' : permissionHint('voice.call')}>
       <span>

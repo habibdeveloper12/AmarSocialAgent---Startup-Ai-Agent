@@ -36,6 +36,8 @@ export interface Backend {
 
 const env = import.meta.env
 export const DATA_MODE: DataMode = (env.VITE_DATA_MODE as DataMode) === 'supabase' ? 'supabase' : 'demo'
+/** Simulate buttons and the demo-login panel. Always on in demo mode; off against a real backend unless VITE_DEMO_TOOLS=true. */
+export const DEMO_TOOLS = DATA_MODE === 'demo' || env.VITE_DEMO_TOOLS === 'true'
 
 // ─── Supabase ──────────────────────────────────────────────────────────────
 function supabaseBackend(): Backend {

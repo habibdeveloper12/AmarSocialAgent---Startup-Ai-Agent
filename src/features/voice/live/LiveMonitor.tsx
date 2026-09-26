@@ -9,6 +9,7 @@ import { Select } from '@/components/ui/form-controls'
 import { Tooltip } from '@/components/ui/overlays'
 import { Card } from '@/components/ui/primitives'
 import { useInvoke, useList } from '@/data/hooks'
+import { DEMO_TOOLS } from '@/data/backend'
 import { permissionHint } from '@/lib/permissions'
 import { VoiceShell } from '../VoiceShell'
 import { LiveCallCard, type LiveCall } from './LiveCallCard'
@@ -47,7 +48,7 @@ export function LiveMonitor() {
       title="Live calls"
       description="Watch AI calls as they happen, listen in, whisper to the agent or take over."
       actions={
-        <div className="flex flex-wrap items-center gap-2">
+        DEMO_TOOLS && <div className="flex flex-wrap items-center gap-2">
           <Select aria-label="Voice agent for simulated call" value={agentId} onValueChange={setAgentId} className="w-48" options={[{ value: 'any', label: 'Any voice agent' }, ...(agents.data ?? []).map((a) => ({ value: a.id, label: a.name }))]} />
           <Tooltip content={canCall ? 'Start a simulated AI call and watch it live' : permissionHint('voice.call')}>
             <span><Button variant="gradient" disabled={!canCall} loading={sim.isPending} onClick={startSim}><PhoneCall />Simulate call</Button></span>
@@ -65,7 +66,7 @@ export function LiveMonitor() {
         <CardGridSkeleton count={2} />
       ) : !live.length ? (
         <Card>
-          <EmptyState icon={Radio} title="No calls in progress" description="When your AI voice agents are on a call, you’ll see the live transcript here. Simulate one to try it." action={<Button variant="gradient" disabled={!canCall} loading={sim.isPending} onClick={startSim}><PhoneCall />Simulate call</Button>} />
+          <EmptyState icon={Radio} title="No calls in progress" description={DEMO_TOOLS ? "When your AI voice agents are on a call, you’ll see the live transcript here. Simulate one to try it." : "When your AI voice agents are on a call, you’ll see the live transcript here."} action={DEMO_TOOLS && <Button variant="gradient" disabled={!canCall} loading={sim.isPending} onClick={startSim}><PhoneCall />Simulate call</Button>} />
         </Card>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">

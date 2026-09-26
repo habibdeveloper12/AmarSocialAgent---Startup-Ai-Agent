@@ -9,6 +9,7 @@ import { toast } from 'sonner'
 import type { Contact, LeadForm, LeadSubmission } from '@shared/types.ts'
 import { useWorkspace } from '@/app/session'
 import { useInvoke, useList, useUpdate } from '@/data/hooks'
+import { DEMO_TOOLS } from '@/data/backend'
 import { EmptyState, ErrorState } from '@/components/common'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/overlays'
@@ -70,7 +71,7 @@ export function LeadForms() {
           <div className="font-semibold">Speed-to-lead, end to end</div>
           <p className="text-sm text-muted-foreground">Each new lead becomes a contact, opens an Inbox conversation, gets an instant AI reply and — if switched on — a call from your voice agent.</p>
         </div>
-        {canSim ? (
+        {!DEMO_TOOLS ? null : canSim ? (
           <Button variant="gradient" loading={simulate.isPending} onClick={runSimulation} disabled={!forms.data?.length}><Sparkles /> Simulate new ad lead</Button>
         ) : (
           <Tooltip content={permissionHint('simulate.run')}><span tabIndex={0}><Button variant="gradient" disabled><Sparkles /> Simulate new ad lead</Button></span></Tooltip>
@@ -100,7 +101,7 @@ export function LeadForms() {
           <Select aria-label="Filter by form" className="w-full sm:w-64" value={formFilter} onValueChange={setFormFilter} options={[{ value: 'all', label: 'All forms' }, ...(forms.data ?? []).map((f) => ({ value: f.id, label: f.name }))]} />
         </CardHeader>
         {subs.isLoading ? <div className="space-y-2 px-5 pb-5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-12" />)}</div> : !visibleSubs.length ? (
-          <EmptyState compact icon={UserRound} title="No submissions yet" description="New leads from your forms appear here in real time." action={canSim ? <Button size="sm" variant="outline" onClick={runSimulation}><Sparkles /> Simulate a lead</Button> : undefined} />
+          <EmptyState compact icon={UserRound} title="No submissions yet" description="New leads from your forms appear here in real time." action={DEMO_TOOLS && canSim ? <Button size="sm" variant="outline" onClick={runSimulation}><Sparkles /> Simulate a lead</Button> : undefined} />
         ) : (
           <div className="overflow-x-auto px-2 pb-3">
             <table className="w-full min-w-[760px] text-sm">

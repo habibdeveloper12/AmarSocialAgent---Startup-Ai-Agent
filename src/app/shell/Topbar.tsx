@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/overlays'
 import { Badge, Kbd } from '@/components/ui/primitives'
 import { useInvoke, useList, useUpdate } from '@/data/hooks'
+import { DEMO_TOOLS } from '@/data/backend'
 import { fmt, cn } from '@/lib/utils'
 import { permissionHint } from '@/lib/permissions'
 import { useSession, useWorkspace } from '../session'
@@ -221,7 +222,7 @@ export function Topbar({ onOpenMobileNav, onOpenPalette }: { onOpenMobileNav: ()
         <button onClick={onOpenPalette} className="flex size-9 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-muted md:hidden" aria-label="Search">
           <Search className="size-[18px]" />
         </button>
-        <SimulateMenu />
+        {DEMO_TOOLS && <SimulateMenu />}
         <Tooltip content={resolved === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
           <button onClick={toggle} className="flex size-9 items-center justify-center rounded-[10px] text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label="Toggle colour theme">
             {resolved === 'dark' ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}

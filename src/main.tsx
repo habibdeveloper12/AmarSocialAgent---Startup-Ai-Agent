@@ -8,7 +8,10 @@ import { BackendGate, SessionProvider } from '@/app/session'
 import { ThemeProvider, useTheme } from '@/app/theme'
 import { router } from '@/app/router'
 import { TooltipProvider } from '@/components/ui/overlays'
+import { initMonitoring } from '@/lib/monitoring'
 import './index.css'
+
+initMonitoring()
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: 1 } },

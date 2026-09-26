@@ -7,6 +7,7 @@ import { ChannelIcon } from '@/components/channel'
 import { Avatar } from '@/components/ui/form-controls'
 import { Kbd } from '@/components/ui/primitives'
 import { useInvoke, useList } from '@/data/hooks'
+import { DEMO_TOOLS } from '@/data/backend'
 import { ALL_NAV } from '../nav'
 import { useWorkspace } from '../session'
 import { useTheme } from '../theme'
@@ -75,7 +76,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                 <Command.Group heading="Actions" className={groupCls}>
                   <Command.Item value="new post compose create publish" onSelect={() => go('/publisher/compose')} className={itemCls}><PenSquare /> Create a post</Command.Item>
                   <Command.Item value="new contact add" onSelect={() => go('/contacts?new=1')} className={itemCls}><UserPlus /> Add a contact</Command.Item>
-                  <Command.Item value="simulate inbound message demo" onSelect={() => { sim.mutate({ kind: 'message' }); onOpenChange(false) }} className={itemCls}><FlaskConical /> Simulate inbound message</Command.Item>
+                  {DEMO_TOOLS && <Command.Item value="simulate inbound message demo" onSelect={() => { sim.mutate({ kind: 'message' }); onOpenChange(false) }} className={itemCls}><FlaskConical /> Simulate inbound message</Command.Item>}
                   <Command.Item value="toggle dark light mode theme colour" onSelect={() => { toggle(); onOpenChange(false) }} className={itemCls}><Moon /> Toggle dark mode</Command.Item>
                 </Command.Group>
                 {workspaces.length > 1 && (

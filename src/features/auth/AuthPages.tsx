@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { DEMO_PASSWORD, DEMO_USERS } from '@shared/demoUsers.ts'
 import { Logo } from '@/app/shell/Sidebar'
 import { useSession } from '@/app/session'
+import { DEMO_TOOLS } from '@/data/backend'
 import { Button } from '@/components/ui/button'
 import { Avatar, Select } from '@/components/ui/form-controls'
 import { Badge, Field, Input } from '@/components/ui/primitives'
@@ -17,7 +18,12 @@ function AuthShell({ children }: { children: ReactNode }) {
       <div className="flex flex-col px-6 py-8 sm:px-12">
         <Logo />
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">{children}</div>
-        <p className="text-xs text-muted-foreground">© {new Date().getFullYear()} AmarSocialChat · Made in Australia</p>
+        <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span>© {new Date().getFullYear()} AmarSocialChat · Made in Australia</span>
+          <Link to="/terms" className="hover:text-foreground hover:underline">Terms</Link>
+          <Link to="/privacy" className="hover:text-foreground hover:underline">Privacy</Link>
+          <Link to="/data-deletion" className="hover:text-foreground hover:underline">Data deletion</Link>
+        </p>
       </div>
       <div className="relative hidden overflow-hidden bg-brand-gradient lg:block">
         <div className="absolute inset-0 opacity-30" style={{ backgroundImage: 'radial-gradient(circle at 20% 20%, #fff 0, transparent 40%), radial-gradient(circle at 80% 70%, #67ADED 0, transparent 45%)' }} />
@@ -91,7 +97,7 @@ export function LoginPage() {
         New here? <Link to="/signup" className="font-medium text-[#2b6cb0] hover:underline dark:text-accent">Create an account</Link>
       </p>
 
-      <div className="mt-8 rounded-2xl border border-border bg-surface p-4 shadow-soft">
+      {DEMO_TOOLS && <div className="mt-8 rounded-2xl border border-border bg-surface p-4 shadow-soft">
         <div className="flex items-center justify-between">
           <span className="text-sm font-semibold">Explore the demo</span>
           <Badge variant="info">{backend.mode === 'demo' ? 'Demo mode' : 'Seeded users'}</Badge>
@@ -115,7 +121,7 @@ export function LoginPage() {
             </button>
           ))}
         </div>
-      </div>
+      </div>}
     </AuthShell>
   )
 }
@@ -152,8 +158,11 @@ export function SignUpPage() {
       <form onSubmit={submit} className="mt-7 space-y-4">
         <Field label="Full name" htmlFor="name"><Input id="name" required value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></Field>
         <Field label="Work email" htmlFor="su-email"><Input id="su-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></Field>
-        <Field label="Password" hint="At least 8 characters." htmlFor="su-pw"><Input id="su-pw" type="password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></Field>
+        <Field label="Password" hint="At least 8 characters, with upper and lower case letters and a number." htmlFor="su-pw"><Input id="su-pw" type="password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></Field>
         <Button type="submit" className="w-full" loading={loading}>Create account</Button>
+        <p className="text-center text-xs text-muted-foreground">
+          By creating an account you agree to our <Link to="/terms" className="font-medium text-[#2b6cb0] hover:underline dark:text-accent">Terms of Service</Link> and <Link to="/privacy" className="font-medium text-[#2b6cb0] hover:underline dark:text-accent">Privacy Policy</Link>.
+        </p>
       </form>
       <p className="mt-4 text-center text-sm text-muted-foreground">
         Already have an account? <Link to="/login" className="font-medium text-[#2b6cb0] hover:underline dark:text-accent">Log in</Link>
@@ -226,7 +235,7 @@ export function ResetPasswordPage() {
         <>
           <p className="mt-1 text-sm text-muted-foreground">For <strong className="text-foreground">{user.email}</strong>.</p>
           <form onSubmit={submit} className="mt-7 space-y-4">
-            <Field label="New password" hint="At least 8 characters." htmlFor="rp-pw"><Input id="rp-pw" type="password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" autoFocus /></Field>
+            <Field label="New password" hint="At least 8 characters, with upper and lower case letters and a number." htmlFor="rp-pw"><Input id="rp-pw" type="password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" autoFocus /></Field>
             <Field label="Confirm password" hint={mismatch ? 'Passwords don’t match.' : undefined} htmlFor="rp-pw2"><Input id="rp-pw2" type="password" minLength={8} required value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" /></Field>
             <Button type="submit" className="w-full" loading={loading} disabled={password.length < 8 || password !== confirm}>Update password</Button>
           </form>

@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { UnderlineTabs } from '@/components/ui/form-controls'
 import { Tooltip } from '@/components/ui/overlays'
 import { useInvoke, useList } from '@/data/hooks'
+import { DEMO_TOOLS } from '@/data/backend'
 import { permissionHint } from '@/lib/permissions'
 import { CommentFeed } from './Feed'
 import { RulesPage } from './RulesPage'
@@ -47,7 +48,7 @@ function CommentsShell() {
       },
     )
 
-  const canSim = can('simulate.run')
+  const canSim = DEMO_TOOLS && can('simulate.run')
   const canRules = can('comments.rules')
   const simBtn = (
     <Button variant={onRules ? 'outline' : 'soft'} disabled={!canSim} loading={simulate.isPending} onClick={runSimulate}>
@@ -72,9 +73,9 @@ function CommentsShell() {
         description="Every comment across your posts and channels in one feed — reply, moderate and let auto-rules handle the repetitive ones."
         actions={
           <>
-            <Tooltip content={canSim ? 'Simulate a customer commenting on one of your posts' : permissionHint('simulate.run')}>
+            {DEMO_TOOLS && <Tooltip content={canSim ? 'Simulate a customer commenting on one of your posts' : permissionHint('simulate.run')}>
               <span tabIndex={canSim ? undefined : 0} className="inline-flex">{simBtn}</span>
-            </Tooltip>
+            </Tooltip>}
             {onRules && (canRules ? newRuleBtn : <Tooltip content={permissionHint('comments.rules')}><span tabIndex={0} className="inline-flex">{newRuleBtn}</span></Tooltip>)}
           </>
         }

@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { f } from '@shared/db.ts'
 import type { Agency, Profile, Role, Workspace, WorkspaceMember } from '@shared/types.ts'
 import { getBackend, type Backend, type SessionUser } from '@/data/backend'
+import { setMonitoringUser } from '@/lib/monitoring'
 import { can, type Permission } from '@/lib/permissions'
 
 const WS_KEY = 'asc-workspace'
@@ -81,6 +82,7 @@ export function SessionProvider({ backend, children }: { backend: Backend; child
   })
 
   const role = (membersQ.data?.find((m) => m.user_id === user?.id)?.role as Role | undefined) ?? null
+  useEffect(() => setMonitoringUser(user?.id ?? null, workspace?.id), [user?.id, workspace?.id])
 
   const switchWorkspace = useCallback(
     (id: string) => {

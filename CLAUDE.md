@@ -7,6 +7,10 @@ Multi-tenant social media, messaging, AI sales/voice and ads SaaS. React 19 + TS
 - Demo logins (password `Demo1234!`): owner@, admin@, manager@, agent@, agent2@, viewer@ `amarsocialchat.demo`.
 - Hosted Supabase: `supabase db push` can fail (no DB password / temp login role) — apply migrations with `node scripts/apply-migrations.mjs <ref> supabase/migrations`. Deploy Edge Functions one at a time (`npx supabase functions deploy <name> --use-api`); the bulk deploy hits a TransportError. Secrets: `npx supabase secrets set --env-file supabase/functions/.env`.
 - Real AI (server-only secrets in `supabase/functions/.env`, gitignored): `LLM_PROVIDER=gemini|anthropic`, Voyage embeddings, all behind the `ai_cache` response/embedding cache (`_shared/adapters/cache.ts`). Never expose keys via `VITE_*`.
+- Production = hosted project `dakfqztgagizcyzwrjmw` (free plan, no demo data). `.env.local` `VITE_DATA_MODE=supabase` points at it, so demo logins don't exist there — use `VITE_DATA_MODE=demo` for demos and for `scripts/shot.mjs`.
+- Demo tools: `DEMO_TOOLS` (src/data/backend.ts) hides Simulate buttons / demo login unless demo mode or `VITE_DEMO_TOOLS=true`. Server: without `ALLOW_SIMULATE=true`, simulate is rejected and mock channel/ads/telephony adapters become "coming soon" errors (`adapters/registry.ts`).
+- AI cost cap: `AI_DAILY_LIMIT` per workspace per day (`ai_usage_daily`, checked in `serve.ts`). Errors go to Sentry (`VITE_SENTRY_DSN` web, `SENTRY_DSN` functions via `_shared/monitoring.ts`). Cron jobs: `scripts/setup-cron.sql`.
+- Legal pages: `/terms`, `/privacy`, `/data-deletion` (`src/features/legal/`, business details in `company.ts`).
 - `npx tsc -b --noEmit` must stay clean. `npm run seed:sql` regenerates `supabase/seed.sql` after changing `core/seed.ts`.
 - Screenshots: `MSYS_NO_PATHCONV=1 node scripts/shot.mjs <outDir> [--dark] [--mobile] /route ...` (logs in as the demo owner, reports console errors).
 

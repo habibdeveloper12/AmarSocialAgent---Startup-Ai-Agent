@@ -6,12 +6,15 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import { createSupabaseDb } from './core/supabaseDb.ts'
 import { HANDLERS } from './core/handlers/index.ts'
 import type { HandlerContext } from './core/handlers/context.ts'
-import { createAdapters } from './adapters/registry.ts'
+import { ALLOW_SIMULATE, createAdapters } from './adapters/registry.ts'
 import { decryptToken } from './crypto.ts'
+import { reportError } from './monitoring.ts'
 
 const URL_ = Deno.env.get('SUPABASE_URL')!
 const ANON = Deno.env.get('SUPABASE_ANON_KEY')!
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const AI_HANDLERS = new Set(['ai-reply', 'ai-write'])
+const AI_DAILY_LIMIT = Number(Deno.env.get('AI_DAILY_LIMIT') ?? 300)
 
 export const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -90,6 +93,11 @@ export function serveHandler(name: string) {
       const token = authHeader.replace(/^Bearer\s+/i, '')
       const body = await req.json().catch(() => ({}))
 
+      // Demo simulations write fake conversations/calls; production backends reject them.
+      if (!ALLOW_SIMULATE && (name === 'simulate' || (name === 'voice' && body.action === 'simulate-call'))) {
+        return json({ error: 'Simulations are turned off on this workspace.' }, 403)
+      }
+
       // Scheduled jobs (pg_cron / CI) call with the service role key.
       if (token === SERVICE) return json(await handler(makeContext(service), body, { userId: null }))
 
@@ -101,6 +109,13 @@ export function serveHandler(name: string) {
         if (!body.workspaceId) return json({ error: 'workspaceId is required' }, 400)
         const { data: ok } = await userClient.rpc('has_role', { ws: body.workspaceId, min_role: cfg.minRole })
         if (!ok) return json({ error: `This action needs the ${cfg.minRole} role or higher` }, 403)
+      }
+      // Cost cap: each workspace gets AI_DAILY_LIMIT model calls per day (cached answers still count, keeping this simple and strict).
+      if (AI_HANDLERS.has(name) && body.workspaceId) {
+        const { data: used, error } = await service.rpc('ai_usage_bump', { ws: body.workspaceId })
+        if (!error && typeof used === 'number' && used > AI_DAILY_LIMIT) {
+          return json({ error: `This workspace has reached today’s limit of ${AI_DAILY_LIMIT} AI requests. It resets at midnight (UTC).` }, 429)
+        }
       }
       const ctx = makeContext(cfg.db === 'service' ? service : userClient)
       const result = await handler(ctx, body, { userId: auth.user.id })
@@ -114,6 +129,7 @@ export function serveHandler(name: string) {
       return json(result ?? { ok: true })
     } catch (e) {
       console.error(name, e)
+      reportError(name, e)
       return json({ error: e instanceof Error ? e.message : String(e) }, 400)
     }
   })

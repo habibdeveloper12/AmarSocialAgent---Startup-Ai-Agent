@@ -1,4 +1,4 @@
-import { lazy } from 'react'
+import { lazy, Suspense } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { ForgotPasswordPage, LoginPage, OnboardingPage, ResetPasswordPage, SignUpPage } from '@/features/auth/AuthPages'
 import { AppLayout } from './shell/AppLayout'
@@ -17,12 +17,18 @@ const Analytics = lazy(() => import('@/features/analytics'))
 const Integrations = lazy(() => import('@/features/integrations'))
 const Settings = lazy(() => import('@/features/settings'))
 const Billing = lazy(() => import('@/features/billing'))
+const PrivacyPage = lazy(() => import('@/features/legal/PrivacyPage'))
+const TermsPage = lazy(() => import('@/features/legal/TermsPage'))
+const DataDeletionPage = lazy(() => import('@/features/legal/DataDeletionPage'))
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/signup', element: <SignUpPage /> },
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
   { path: '/reset-password', element: <ResetPasswordPage /> },
+  { path: '/privacy', element: <Suspense fallback={null}><PrivacyPage /></Suspense> },
+  { path: '/terms', element: <Suspense fallback={null}><TermsPage /></Suspense> },
+  { path: '/data-deletion', element: <Suspense fallback={null}><DataDeletionPage /></Suspense> },
   { path: '/onboarding', element: <OnboardingPage /> },
   {
     path: '/',

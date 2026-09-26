@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/overlays'
 import { Card, Progress } from '@/components/ui/primitives'
 import { useInvoke, useList, useUpdate } from '@/data/hooks'
+import { DEMO_TOOLS } from '@/data/backend'
 import { permissionHint } from '@/lib/permissions'
 import { fmt } from '@/lib/utils'
 import { useContacts } from '../hooks'
@@ -125,9 +126,9 @@ function CampaignCard({ campaign: c, agentName, canManage, onEdit }: { campaign:
             <Tooltip content={hint}>
               <span><Button variant="outline" size="sm" disabled={!canManage} loading={update.isPending && !sim.isPending} onClick={() => setStatus('paused')}><Pause />Pause</Button></span>
             </Tooltip>
-            <Tooltip content={can('voice.call') ? 'Simulate the dialler placing the next call' : permissionHint('voice.call')}>
+            {DEMO_TOOLS && <Tooltip content={can('voice.call') ? 'Simulate the dialler placing the next call' : permissionHint('voice.call')}>
               <span><Button variant="soft" size="sm" disabled={!can('voice.call') || contacts.isLoading} loading={sim.isPending || updateCall.isPending} onClick={() => dialNext().catch(() => undefined)}><PhoneOutgoing />Dial next</Button></span>
-            </Tooltip>
+            </Tooltip>}
           </>
         )}
         {(c.status === 'paused' || c.status === 'scheduled') && (
