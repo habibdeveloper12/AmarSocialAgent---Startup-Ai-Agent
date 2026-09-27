@@ -18,6 +18,8 @@ export interface PublishResult {
   external_id?: string
   error?: string
   retryable?: boolean
+  /** The platform rejected our token: the channel must be reconnected. */
+  reconnect?: boolean
 }
 
 export interface ChannelAdapter {
@@ -25,9 +27,10 @@ export interface ChannelAdapter {
   /** Returns the accounts/pages the user can pick after OAuth. */
   listAccounts(authCode: string): Promise<OAuthAccount[]>
   publish(input: { accountId: string; token: string; body: string; mediaUrls: string[]; postType: string }): Promise<PublishResult>
-  sendMessage(input: { accountId: string; token: string; to: string; body: string; attachments?: Attachment[]; template?: string }): Promise<{ ok: boolean; external_id?: string; error?: string }>
-  replyToComment(input: { accountId: string; token: string; commentId: string; body: string }): Promise<{ ok: boolean; error?: string }>
-  moderateComment(input: { accountId: string; token: string; commentId: string; action: 'hide' | 'delete' | 'like' }): Promise<{ ok: boolean }>
+  sendMessage(input: { accountId: string; token: string; to: string; body: string; attachments?: Attachment[]; template?: string }): Promise<{ ok: boolean; external_id?: string; error?: string; reconnect?: boolean }>
+  /** commentId is the platform's comment id (comments.external_id). */
+  replyToComment(input: { accountId: string; token: string; commentId: string; body: string }): Promise<{ ok: boolean; error?: string; reconnect?: boolean }>
+  moderateComment(input: { accountId: string; token: string; commentId: string; action: 'hide' | 'unhide' | 'delete' | 'like' | 'unlike' }): Promise<{ ok: boolean }>
 }
 
 export interface LlmMessage {

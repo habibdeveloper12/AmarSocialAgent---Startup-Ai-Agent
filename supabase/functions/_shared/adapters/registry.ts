@@ -10,7 +10,8 @@ import { cachedEmbeddings, cachedLlm } from './cache.ts'
 import { voyageEmbeddings, VOYAGE_MODEL } from './real/embeddings-voyage.ts'
 import { anthropicLlm, ANTHROPIC_MODEL } from './real/llm-anthropic.ts'
 import { geminiLlm, GEMINI_MODEL } from './real/llm-gemini.ts'
-import { realAds, realChannel, realTelephony } from './real/stubs.ts'
+import { metaConfigured } from '../meta.ts'
+import { REAL_CHANNEL_TYPES, realAds, realChannel, realTelephony } from './real/stubs.ts'
 
 const mode = (family: string) => (Deno.env.get(`ADAPTER_MODE_${family}`) ?? Deno.env.get('ADAPTER_MODE') ?? 'mock') === 'real'
 /** Demo/test backends set ALLOW_SIMULATE=true to keep mock providers. Production gets a clear "coming soon" error instead of fake data. */
@@ -52,7 +53,10 @@ function realLlm(): LlmAdapter {
 export function createAdapters(): Adapters {
   const mock = createMockAdapters()
   return {
-    channel: mode('CHANNELS') ? realChannel : ALLOW_SIMULATE ? mock.channel : (type) => comingSoon<ChannelAdapter>(`Connecting ${CHANNELS[type]?.label ?? type}`, { type }),
+    channel: (type) =>
+      (metaConfigured() && REAL_CHANNEL_TYPES.has(type)) || mode('CHANNELS') ? realChannel(type)
+      : ALLOW_SIMULATE ? mock.channel(type)
+      : comingSoon<ChannelAdapter>(`Connecting ${CHANNELS[type]?.label ?? type}`, { type }),
     ads: mode('ADS') ? realAds : ALLOW_SIMULATE ? mock.ads : (platform) => comingSoon<AdsAdapter>('Ads Manager', { platform }),
     llm: mode('LLM') ? realLlm() : mock.llm,
     embeddings: mode('EMBEDDINGS') ? cachedEmbeddings(voyageEmbeddings, `voyage:${VOYAGE_MODEL}`) : mock.embeddings,

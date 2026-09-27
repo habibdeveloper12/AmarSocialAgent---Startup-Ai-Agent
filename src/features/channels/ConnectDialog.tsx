@@ -14,6 +14,7 @@ import { DEMO_TOOLS } from '@/data/backend'
 import { useInvoke } from '@/data/hooks'
 import { cn, fmt } from '@/lib/utils'
 import { requestedPermissions } from './channelUtils'
+import { isMetaChannel, META_ENABLED, startMetaLogin } from './metaLogin'
 import { useWorkspace } from '@/app/session'
 
 interface ProviderAccount {
@@ -60,6 +61,7 @@ export function ConnectDialog({ type, channel, open, onOpenChange }: { type: Cha
   const def = CHANNELS[type]
   const perms = requestedPermissions(type)
   const reconnecting = !!channel
+  const realMeta = META_ENABLED && isMetaChannel(type)
 
   const authorise = () => {
     setStep('accounts')
@@ -127,7 +129,10 @@ export function ConnectDialog({ type, channel, open, onOpenChange }: { type: Cha
                     Access tokens are encrypted at rest and never shown in the app. You can disconnect at any time from this page or from your {def.shortLabel} settings.
                   </div>
                   {def.windowPolicy && <p className="text-xs text-muted-foreground"><span className="font-semibold text-foreground">Messaging window:</span> {def.windowPolicy}</p>}
-                  {!DEMO_TOOLS && (
+                  {realMeta && type === 'instagram' && (
+                    <p className="text-xs text-muted-foreground">Instagram connects through Facebook: sign in with the Facebook account that manages the Page linked to your Instagram professional account.</p>
+                  )}
+                  {!DEMO_TOOLS && !realMeta && (
                     <div className="flex items-start gap-2.5 rounded-xl bg-accent-soft p-3 text-sm">
                       <Clock className="mt-0.5 size-4 shrink-0" />
                       <span><span className="font-semibold">Coming soon.</span> We’re finishing the official {def.shortLabel} integration and approval. We’ll email you as soon as you can connect.</span>
@@ -135,8 +140,12 @@ export function ConnectDialog({ type, channel, open, onOpenChange }: { type: Cha
                   )}
                 </DialogBody>
                 <DialogFooter>
-                  <Button variant="ghost" onClick={() => onOpenChange(false)}>{DEMO_TOOLS ? 'Cancel' : 'Close'}</Button>
-                  {DEMO_TOOLS && (
+                  <Button variant="ghost" onClick={() => onOpenChange(false)}>{DEMO_TOOLS || realMeta ? 'Cancel' : 'Close'}</Button>
+                  {realMeta ? (
+                    <Button onClick={() => startMetaLogin({ workspaceId: workspace.id, channelType: type as 'facebook' | 'instagram', channelId: channel?.id })}>
+                      Continue with Facebook <ExternalLink />
+                    </Button>
+                  ) : DEMO_TOOLS && (
                     <Button onClick={() => setStep('consent')}>
                       Continue with {def.shortLabel} <ExternalLink />
                     </Button>

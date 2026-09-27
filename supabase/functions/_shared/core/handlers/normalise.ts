@@ -8,6 +8,8 @@ export interface NormalisedMessage {
   kind: 'message'
   channel_type: ChannelType
   account_external_id: string
+  /** Platform message id (Meta mid) for de-duplicating webhook retries. */
+  message_external_id?: string
   sender_external_id: string
   sender_name: string
   sender_handle: string
@@ -43,36 +45,48 @@ export function normaliseWebhook(channel: ChannelType, payload: any): Normalised
       // Meta: { entry: [{ id, messaging: [...], changes: [{ field: 'feed'|'comments', value }] }] }
       const out: NormalisedEvent[] = []
       for (const entry of payload?.entry ?? []) {
+        const accountId = String(entry.id)
         for (const m of entry.messaging ?? []) {
-          if (!m.message) continue
+          // Echoes are our own outgoing messages; reads/deliveries/reactions carry no content.
+          if (m.message?.is_echo || String(m.sender?.id) === accountId) continue
+          const text = m.message?.text ?? m.postback?.title ?? ''
+          const attachments = (m.message?.attachments ?? [])
+            .filter((a: any) => a.payload?.url)
+            .map((a: any) => ({ type: a.type === 'image' ? 'image' : a.type === 'audio' ? 'audio' : a.type === 'video' ? 'video' : 'file', url: a.payload.url, name: a.type }))
+          if (!text && !attachments.length) continue
           out.push({
             kind: 'message',
             channel_type: channel,
-            account_external_id: String(entry.id),
+            account_external_id: accountId,
+            message_external_id: m.message?.mid ?? (m.postback ? `postback:${m.timestamp}:${m.sender?.id}` : undefined),
             sender_external_id: String(m.sender?.id),
-            sender_name: m.sender?.name ?? 'Facebook user',
+            sender_name: m.sender?.name ?? (channel === 'instagram' ? 'Instagram user' : 'Facebook user'),
             sender_handle: m.sender?.username ?? '',
-            text: m.message.text ?? '',
-            attachments: (m.message.attachments ?? []).map((a: any) => ({ type: a.type === 'image' ? 'image' : a.type === 'audio' ? 'audio' : 'file', url: a.payload?.url ?? '', name: a.type })),
+            text,
+            attachments,
             sent_at: m.timestamp ? new Date(m.timestamp).toISOString() : now,
           })
         }
         for (const c of entry.changes ?? []) {
           if (c.field !== 'feed' && c.field !== 'comments') continue
           const v = c.value ?? {}
-          if (v.item && v.item !== 'comment') continue
+          if (c.field === 'feed' && (v.item !== 'comment' || (v.verb && v.verb !== 'add'))) continue
+          // Skip comments written by the Page / Instagram account itself (our replies).
+          if (String(v.from?.id) === accountId) continue
+          const postId = v.post_id ?? v.media?.id ?? null
           out.push({
             kind: 'comment',
             channel_type: channel,
-            account_external_id: String(entry.id),
+            account_external_id: accountId,
             comment_external_id: String(v.comment_id ?? v.id),
-            post_external_id: v.post_id ?? v.media?.id ?? null,
-            post_title: v.post_title ?? 'Post',
+            post_external_id: postId,
+            post_title: v.post_title ?? (channel === 'instagram' ? 'Instagram post' : 'Facebook post'),
             author_external_id: String(v.from?.id),
-            author_name: v.from?.name ?? v.from?.username ?? 'User',
+            author_name: v.from?.name ?? (v.from?.username ? `@${v.from.username}` : 'User'),
             text: v.message ?? v.text ?? '',
-            parent_external_id: v.parent_id ?? null,
-            sent_at: now,
+            // Facebook sets parent_id to the post id for top-level comments.
+            parent_external_id: v.parent_id && v.parent_id !== postId ? v.parent_id : null,
+            sent_at: typeof v.created_time === 'number' ? new Date(v.created_time * 1000).toISOString() : now,
           })
         }
       }

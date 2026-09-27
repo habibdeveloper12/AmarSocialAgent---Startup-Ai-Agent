@@ -61,8 +61,13 @@ export async function resolveContact(
   return contact
 }
 
-export async function ingestMessage(ctx: HandlerContext, channel: Channel, msg: NormalisedMessage): Promise<{ conversation: Conversation; contact: Contact }> {
+export async function ingestMessage(ctx: HandlerContext, channel: Channel, msg: NormalisedMessage): Promise<{ conversation: Conversation; contact: Contact } | null> {
   const { db } = ctx
+  // Meta redelivers webhooks it thinks failed: ignore a message we already stored.
+  if (msg.message_external_id) {
+    const [dup] = await db.list('messages', { filters: [f.eq('workspace_id', channel.workspace_id), f.eq('external_id', msg.message_external_id)], limit: 1 })
+    if (dup) return null
+  }
   const contact = await resolveContact(ctx, channel, {
     external_id: msg.sender_external_id,
     name: msg.sender_name,
@@ -117,11 +122,12 @@ export async function ingestMessage(ctx: HandlerContext, channel: Channel, msg: 
     direction: 'inbound',
     sender_type: 'contact',
     sender_id: contact.id,
-    kind: msg.attachments[0]?.type === 'audio' ? 'audio' : msg.attachments[0]?.type === 'image' ? 'image' : 'text',
+    kind: msg.attachments[0]?.type === 'audio' ? 'audio' : msg.attachments[0]?.type === 'image' ? 'image' : msg.attachments[0]?.type === 'video' ? 'video' : 'text',
     body: msg.text,
     attachments: msg.attachments,
     status: 'delivered',
     meta: {},
+    external_id: msg.message_external_id ?? null,
     created_at: msg.sent_at,
   })
   await db.update('contacts', contact.id, { last_seen_at: msg.sent_at })
@@ -144,6 +150,10 @@ export async function ingestMessage(ctx: HandlerContext, channel: Channel, msg: 
 
 export async function ingestComment(ctx: HandlerContext, channel: Channel, c: NormalisedComment) {
   const { db } = ctx
+  const [dup] = await db.list('comments', { filters: [f.eq('channel_id', channel.id), f.eq('external_id', c.comment_external_id)], limit: 1 })
+  if (dup) return dup
+  // Replies to a comment we already have are threaded under it.
+  const [parent] = c.parent_external_id ? await db.list('comments', { filters: [f.eq('channel_id', channel.id), f.eq('external_id', c.parent_external_id)], limit: 1 }) : []
   const sentiment = classifySentiment(c.text)
   const suggestion = (await aiWrite(ctx, { mode: 'suggest reply', text: c.text })).text
   const [comment] = await db.insert('comments', {
@@ -154,7 +164,7 @@ export async function ingestComment(ctx: HandlerContext, channel: Channel, c: No
     post_title: c.post_title,
     post_thumbnail: null,
     contact_id: null,
-    parent_id: null,
+    parent_id: parent?.id ?? null,
     author_name: c.author_name,
     author_avatar: null,
     is_own: false,
@@ -164,6 +174,7 @@ export async function ingestComment(ctx: HandlerContext, channel: Channel, c: No
     liked: false,
     ai_suggestion: suggestion,
     rule_id: null,
+    external_id: c.comment_external_id,
     created_at: c.sent_at,
   })
 
@@ -173,13 +184,19 @@ export async function ingestComment(ctx: HandlerContext, channel: Channel, c: No
   const rule = rules.find((r) => (r.channel_types.length === 0 || r.channel_types.includes(channel.type)) && r.keywords.some((k) => text.includes(k.toLowerCase())))
   if (rule) {
     await db.update('comment_rules', rule.id, { match_count: rule.match_count + 1 })
+    const platform = ctx.adapters.channel(channel.type)
+    const token = () => ctx.getChannelToken(channel.id)
     if (rule.action === 'hide') {
+      await platform.moderateComment({ accountId: channel.external_id, token: await token(), commentId: c.comment_external_id, action: 'hide' }).catch(() => undefined)
       await db.update('comments', comment.id, { status: 'hidden', rule_id: rule.id })
     } else if (rule.action === 'tag') {
       await db.update('comments', comment.id, { rule_id: rule.id, sentiment: rule.tag === 'lead' ? 'lead' : comment.sentiment })
     } else if (rule.action === 'auto_reply' && rule.reply_text && channelSupports(channel.type, 'can_reply_comments')) {
-      await db.insert('comments', ownReply(comment, channel.name, rule.reply_text, rule.id))
-      await db.update('comments', comment.id, { status: 'replied', rule_id: rule.id })
+      const res = await platform.replyToComment({ accountId: channel.external_id, token: await token(), commentId: c.comment_external_id, body: rule.reply_text })
+      if (res.ok) {
+        await db.insert('comments', ownReply(comment, channel.name, rule.reply_text, rule.id))
+        await db.update('comments', comment.id, { status: 'replied', rule_id: rule.id })
+      }
     } else if (rule.action === 'auto_dm' && rule.reply_text && channelSupports(channel.type, 'can_send_dms')) {
       await replyPrivately(ctx, comment.id, rule.reply_text)
       await db.update('comments', comment.id, { rule_id: rule.id })

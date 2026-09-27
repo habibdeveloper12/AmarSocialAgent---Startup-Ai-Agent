@@ -158,7 +158,9 @@ export interface Message extends Tenant {
   body: string
   attachments: Attachment[]
   status: 'queued' | 'sent' | 'delivered' | 'read' | 'failed'
-  meta: { confidence?: number; knowledge_ids?: string[]; flow_node?: string; template?: string; quick_replies?: string[] }
+  meta: { confidence?: number; knowledge_ids?: string[]; flow_node?: string; template?: string; quick_replies?: string[]; error?: string }
+  /** Platform message id (e.g. Meta mid): de-duplicates webhook retries. */
+  external_id?: string | null
 }
 
 export type PostStatus = 'draft' | 'pending_approval' | 'approved' | 'scheduled' | 'published' | 'failed'
@@ -233,6 +235,8 @@ export interface Comment extends Tenant {
   liked: boolean
   ai_suggestion: string | null
   rule_id: string | null
+  /** Platform comment id: needed to reply to, hide or delete it on the platform. */
+  external_id?: string | null
 }
 
 export interface CommentRule extends Tenant {

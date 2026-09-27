@@ -5,6 +5,9 @@
 
 import type { AdPlatform, ChannelType } from '../../core/channels.ts'
 import type { AdsAdapter, ChannelAdapter, TelephonyAdapter } from '../../core/adapters/types.ts'
+import { createMockAdapters } from '../../core/adapters/mock.ts'
+import * as meta from '../../meta.ts'
+import { MetaError } from '../../meta.ts'
 
 const todo = (what: string): never => {
   throw new Error(`${what} is not implemented yet. Set the matching ADAPTER_MODE_* secret to "mock" or implement it in _shared/adapters/real/stubs.ts`)
@@ -12,7 +15,64 @@ const todo = (what: string): never => {
 
 const GRAPH = 'https://graph.facebook.com/v21.0'
 
+/** Channels with a real implementation (used when the provider is configured). */
+export const REAL_CHANNEL_TYPES = new Set<ChannelType>(['facebook', 'instagram'])
+
+// Seeded demo channels have no stored token ('mock-token'): they keep the simulated behaviour.
+const demoChannel = (type: ChannelType) => createMockAdapters().channel(type)
+
+const fail = (e: unknown) => ({
+  ok: false as const,
+  error: e instanceof Error ? e.message : String(e),
+  retryable: e instanceof MetaError ? e.retryable : true,
+  reconnect: e instanceof MetaError ? e.isAuth : false,
+})
+
+/** Facebook Pages + Instagram (via Facebook Login): messages, comments and publishing through the Graph API. */
+export function metaChannel(type: 'facebook' | 'instagram'): ChannelAdapter {
+  return {
+    type,
+    listAccounts: async () => todo('Listing accounts here (use the meta-connect function)'),
+    async publish(input) {
+      if (input.token === 'mock-token') return demoChannel(type).publish(input)
+      try {
+        const id = type === 'instagram'
+          ? await meta.publishToInstagram(input.accountId, input.token, input.body, input.mediaUrls)
+          : await meta.publishToPage(input.accountId, input.token, input.body, input.mediaUrls)
+        return { ok: true, external_id: id }
+      } catch (e) {
+        return fail(e)
+      }
+    },
+    async sendMessage(input) {
+      if (input.token === 'mock-token') return demoChannel(type).sendMessage(input)
+      if (!input.to) return { ok: false, error: 'This contact has no Messenger/Instagram id to reply to.' }
+      try {
+        const id = await meta.sendDm(input.token, input.to, input.body, (input.attachments ?? []).map((a) => ({ type: a.type, url: a.url })))
+        return { ok: true, external_id: id }
+      } catch (e) {
+        return fail(e)
+      }
+    },
+    async replyToComment(input) {
+      if (input.token === 'mock-token') return demoChannel(type).replyToComment(input)
+      try {
+        await meta.replyToComment(type, input.commentId, input.body, input.token)
+        return { ok: true }
+      } catch (e) {
+        return fail(e)
+      }
+    },
+    async moderateComment(input) {
+      if (input.token === 'mock-token') return demoChannel(type).moderateComment(input)
+      await meta.moderateComment(type, input.commentId, input.action, input.token)
+      return { ok: true }
+    },
+  }
+}
+
 export function realChannel(type: ChannelType): ChannelAdapter {
+  if (type === 'facebook' || type === 'instagram') return metaChannel(type)
   return {
     type,
     async listAccounts(authCode) {

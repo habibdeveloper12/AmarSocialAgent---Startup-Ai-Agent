@@ -1,7 +1,7 @@
 import { AnimatePresence } from 'framer-motion'
 import { AlertTriangle, CheckCircle2, LayoutGrid, Plug, Search, ShieldAlert, Users } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { CHANNEL_TYPES, CHANNELS, type ChannelType } from '@shared/channels.ts'
 import type { Channel } from '@shared/types.ts'
@@ -17,6 +17,7 @@ import { fmt } from '@/lib/utils'
 import { ChannelSettingsSheet } from './ChannelSettingsSheet'
 import { ChannelTypeCard, type ChannelActions } from './ChannelTypeCard'
 import { ConnectDialog } from './ConnectDialog'
+import { MetaCallback } from './MetaCallback'
 import { effectiveHealth } from './channelUtils'
 
 type Filter = 'all' | 'connected' | 'attention' | 'available'
@@ -34,6 +35,12 @@ function SummaryStat({ icon: Icon, label, value, tone }: { icon: typeof Plug; la
 }
 
 export default function Channels() {
+  const { pathname } = useLocation()
+  if (pathname.startsWith('/channels/callback')) return <MetaCallback />
+  return <ChannelsPage />
+}
+
+function ChannelsPage() {
   const { can } = useWorkspace()
   const [params, setParams] = useSearchParams()
   const filter = (params.get('filter') as Filter) || 'all'

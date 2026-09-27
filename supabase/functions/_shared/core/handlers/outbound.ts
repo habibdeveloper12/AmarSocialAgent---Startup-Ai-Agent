@@ -4,13 +4,14 @@ import { messagingWindowState } from '../channels.ts'
 import { f, nowIso } from '../db.ts'
 import type { Attachment, Message } from '../types.ts'
 import type { HandlerContext } from './context.ts'
+import { deliverMessage, flagReconnect } from './deliver.ts'
 import { ownReply } from './inbound.ts'
 
 export async function sendAgentMessage(
   ctx: HandlerContext,
   input: { conversationId: string; body: string; senderId: string | null; attachments?: Attachment[]; template?: string | null; note?: boolean },
 ): Promise<Message> {
-  const { db, adapters } = ctx
+  const { db } = ctx
   const conv = await db.get('conversations', input.conversationId)
   if (!conv) throw new Error('Conversation not found')
 
@@ -26,22 +27,12 @@ export async function sendAgentMessage(
   if (!window.open && !input.template) {
     throw new Error('The messaging window has closed. Send an approved template message instead.')
   }
-  const channel = await db.get('channels', conv.channel_id)
-  const [identity] = await db.list('contact_identities', { filters: [f.eq('contact_id', conv.contact_id), f.eq('channel_type', conv.channel_type)], limit: 1 })
   const [msg] = await db.insert('messages', {
     workspace_id: conv.workspace_id, conversation_id: conv.id, direction: 'outbound', sender_type: 'human', sender_id: input.senderId,
     kind: input.template ? 'template' : input.attachments?.length ? (input.attachments[0].type as Message['kind']) : 'text',
     body: input.body, attachments: input.attachments ?? [], status: 'queued', meta: input.template ? { template: input.template } : {},
   })
-  const res = await adapters.channel(conv.channel_type).sendMessage({
-    accountId: channel?.external_id ?? '',
-    token: await ctx.getChannelToken(conv.channel_id),
-    to: identity?.external_id ?? '',
-    body: input.body,
-    attachments: input.attachments,
-    template: input.template ?? undefined,
-  })
-  const updated = await db.update('messages', msg.id, { status: res.ok ? 'sent' : 'failed' })
+  const updated = await deliverMessage(ctx, conv, msg, input)
   await db.update('conversations', conv.id, {
     last_message_at: nowIso(),
     last_message_preview: input.body.slice(0, 140),
@@ -49,6 +40,8 @@ export async function sendAgentMessage(
     needs_human: false,
     assignee_id: conv.assignee_id ?? input.senderId,
   })
+  // The message stays in the thread marked "failed"; the error tells the agent why.
+  if (updated.status === 'failed') throw new Error(`Not delivered: ${updated.meta.error ?? 'the platform rejected the message'}`)
   return updated
 }
 
@@ -58,8 +51,9 @@ export async function replyToComment(ctx: HandlerContext, input: { commentId: st
   if (!comment) throw new Error('Comment not found')
   const channel = await db.get('channels', comment.channel_id)
   const res = await adapters.channel(comment.channel_type).replyToComment({
-    accountId: channel?.external_id ?? '', token: await ctx.getChannelToken(comment.channel_id), commentId: comment.id, body: input.body,
+    accountId: channel?.external_id ?? '', token: await ctx.getChannelToken(comment.channel_id), commentId: comment.external_id ?? comment.id, body: input.body,
   })
+  if (res.reconnect && channel) await flagReconnect(ctx, channel.id, res.error)
   if (!res.ok) throw new Error(res.error ?? 'Reply failed')
   const [reply] = await db.insert('comments', ownReply(comment, channel?.name ?? 'Us', input.body))
   await db.update('comments', comment.id, { status: 'replied' })
@@ -71,8 +65,7 @@ export async function moderateComment(ctx: HandlerContext, input: { commentId: s
   const comment = await db.get('comments', input.commentId)
   if (!comment) throw new Error('Comment not found')
   const channel = await db.get('channels', comment.channel_id)
-  const apiAction = input.action === 'unhide' ? 'hide' : input.action === 'unlike' ? 'like' : input.action
-  await adapters.channel(comment.channel_type).moderateComment({ accountId: channel?.external_id ?? '', token: await ctx.getChannelToken(comment.channel_id), commentId: comment.id, action: apiAction })
+  await adapters.channel(comment.channel_type).moderateComment({ accountId: channel?.external_id ?? '', token: await ctx.getChannelToken(comment.channel_id), commentId: comment.external_id ?? comment.id, action: input.action })
   const patch =
     input.action === 'hide' ? { status: 'hidden' as const }
     : input.action === 'unhide' ? { status: 'unreplied' as const }
@@ -104,6 +97,7 @@ export async function publishPost(ctx: HandlerContext, postId: string) {
       accountId: channel.external_id, token: await ctx.getChannelToken(channel.id), body: t.body_override ?? post.body, mediaUrls: media.map((m) => m.url), postType: post.post_type,
     })
     const attempts = t.attempts + 1
+    if (res.reconnect) await flagReconnect(ctx, channel.id, res.error)
     if (res.ok) {
       await db.update('post_targets', t.id, { status: 'published', external_id: res.external_id ?? null, error: null, attempts, published_at: nowIso() })
     } else if (res.retryable && attempts < MAX_ATTEMPTS) {

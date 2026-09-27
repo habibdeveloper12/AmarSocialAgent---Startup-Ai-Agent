@@ -4,6 +4,7 @@ import { f, nowIso } from '../db.ts'
 import { evaluateHandoff, type HandoffDecision } from '../handoff.ts'
 import type { AiAgent, Workspace } from '../types.ts'
 import type { HandlerContext } from './context.ts'
+import { deliverMessage } from './deliver.ts'
 import { walkFlow } from './flow.ts'
 
 export interface AiReplyInput {
@@ -133,7 +134,12 @@ export async function generateAiReply(ctx: HandlerContext, input: AiReplyInput):
         quick_replies: r.quick_replies,
       },
     }))
-    if (rows.length) await db.insert('messages', rows)
+    if (rows.length) {
+      const inserted = await db.insert('messages', rows)
+      // Deliver each AI reply to the customer through the conversation's channel.
+      const conv = await db.get('conversations', convId)
+      if (conv) for (const m of inserted) await deliverMessage(ctx, conv, m, { body: m.body })
+    }
     const last = replies[replies.length - 1]
     await db.update('conversations', convId, {
       last_message_at: nowIso(),
