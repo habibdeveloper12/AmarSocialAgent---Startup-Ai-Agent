@@ -9,7 +9,7 @@ import { Dialog, DialogBody, DialogContent, DialogFooter } from '@/components/ui
 import { Badge, Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/primitives'
 import { cn, fmt } from '@/lib/utils'
 import {
-  ANNUAL_DISCOUNT, FEATURE_GROUPS, formatLimit, intervalPrice, METRIC_META, METRIC_ORDER, monthlyPrice, PLAN_BY_ID, PLAN_RANK, PLANS,
+  ANNUAL_DISCOUNT, FEATURE_GROUPS, formatLimit, intervalPrice, METRIC_META, METRIC_ORDER, monthlyPrice, PLAN_BY_ID, PLAN_RANK, PLANS, priceLabel,
   type Interval, type PlanDef,
 } from './catalogue'
 import { OwnerGate, useBillingActions, useCanManageBilling } from './shared'
@@ -42,7 +42,7 @@ export function PlansPage() {
       </div>
 
       {!subscription && (
-        <EmptyState compact icon={Sparkles} title="No subscription yet" description="Pick a plan below to start your 14-day free trial." />
+        <EmptyState compact icon={Sparkles} title="No subscription yet" description="Pick a plan below — Starter is free." />
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -75,11 +75,11 @@ function PlanCard({ plan, interval, subscription, onSelect }: { plan: PlanDef; i
       </div>
       <p className="mt-1 min-h-[3.75rem] text-sm text-muted-foreground">{plan.tagline}</p>
       <div className="mt-4 flex items-baseline gap-1">
-        <span className="text-3xl font-semibold tracking-tight tabular-nums">{fmt.currency(monthlyPrice(plan, interval), currency, 0)}</span>
-        <span className="text-sm text-muted-foreground">/month</span>
+        <span className="text-3xl font-semibold tracking-tight tabular-nums">{priceLabel(monthlyPrice(plan, interval), currency)}</span>
+        {plan.monthly > 0 && <span className="text-sm text-muted-foreground">/month</span>}
       </div>
       <p className="mt-0.5 h-5 text-xs text-muted-foreground">
-        {interval === 'year' ? <>Billed {fmt.currency(intervalPrice(plan, 'year'), currency, 0)} yearly · <s>{fmt.currency(plan.monthly * 12, currency, 0)}</s></> : 'Billed monthly'}
+        {plan.monthly === 0 ? 'No credit card needed' : interval === 'year' ? <>Billed {fmt.currency(intervalPrice(plan, 'year'), currency, 0)} yearly · <s>{fmt.currency(plan.monthly * 12, currency, 0)}</s></> : 'Billed monthly'}
       </p>
 
       <ul className="mt-4 space-y-2 border-t border-border/60 pt-4 text-sm">
@@ -196,12 +196,12 @@ function ConfirmChangeDialog({ plan, interval, subscription, onClose }: { plan: 
               {from && (
                 <div className="flex justify-between gap-3 text-muted-foreground">
                   <span>Current: {from.name} ({subscription!.interval === 'year' ? 'annual' : 'monthly'})</span>
-                  <span className="tabular-nums">{fmt.currency(intervalPrice(from, subscription!.interval), currency, 0)}</span>
+                  <span className="tabular-nums">{priceLabel(intervalPrice(from, subscription!.interval), currency)}</span>
                 </div>
               )}
               <div className="mt-1 flex justify-between gap-3 font-semibold">
                 <span>New: {plan.name} ({interval === 'year' ? 'annual' : 'monthly'})</span>
-                <span className="tabular-nums">{fmt.currency(intervalPrice(plan, interval), currency, 0)}</span>
+                <span className="tabular-nums">{priceLabel(intervalPrice(plan, interval), currency)}</span>
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
                 {isDowngrade

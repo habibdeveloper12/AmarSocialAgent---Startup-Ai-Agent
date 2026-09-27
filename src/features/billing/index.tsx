@@ -116,7 +116,7 @@ function Overview() {
         <EmptyState
           icon={Sparkles}
           title="No active plan"
-          description="Choose a plan to unlock AI agents, voice minutes and scheduled publishing. Every plan starts with a 14-day free trial."
+          description="Choose a plan to unlock AI agents, voice minutes and scheduled publishing. Starter is free; upgrade any time."
           action={
             <OwnerGate>
               <Button variant="gradient" disabled={!canManage} onClick={() => navigate('/billing/plans')}>Compare plans</Button>

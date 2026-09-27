@@ -1,6 +1,6 @@
-// Mock of the Stripe Billing Portal (opened when the `billing` handler returns /billing?portal=1).
+﻿// Mock of the Stripe Billing Portal (opened when the `billing` handler returns /billing?portal=1).
 // The subscription tables are service-role only, so every change here is a request that the
-// payment provider confirms via webhook — the UI just acknowledges it.
+// payment provider confirms via webhook â€” the UI just acknowledges it.
 
 import { CreditCard, FileText, Mail, Receipt, XCircle } from 'lucide-react'
 import { useState } from 'react'
@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogFooter, Sheet, SheetContent } from '@/components/ui/overlays'
 import { Badge, Field, Input, Separator, Textarea } from '@/components/ui/primitives'
 import { fmt } from '@/lib/utils'
-import { intervalPrice, PLAN_BY_ID } from './catalogue'
+import { intervalPrice, PLAN_BY_ID, priceLabel } from './catalogue'
 import { OwnerGate, SubscriptionStatus, useCanManageBilling } from './shared'
 
 export function PortalSheet({ open, onClose, subscription }: { open: boolean; onClose: () => void; subscription: Subscription | null }) {
@@ -37,7 +37,7 @@ export function PortalSheet({ open, onClose, subscription }: { open: boolean; on
                   <SubscriptionStatus status={subscription.status} />
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {fmt.currency(intervalPrice(plan, subscription.interval), workspace?.currency ?? 'AUD', 0)} per {subscription.interval === 'year' ? 'year' : 'month'} ·
+                  {priceLabel(intervalPrice(plan, subscription.interval), workspace?.currency ?? 'AUD')} per {subscription.interval === 'year' ? 'year' : 'month'} Â·
                   {subscription.status === 'cancelled' ? ' ends ' : ' renews '}{fmt.date(subscription.current_period_end)}
                 </p>
                 <Button variant="link" size="sm" className="mt-1 h-auto px-0" onClick={() => { onClose(); navigate('/billing/plans') }}>Change plan</Button>
@@ -97,7 +97,7 @@ export function PortalSheet({ open, onClose, subscription }: { open: boolean; on
                 <Separator />
                 <section aria-labelledby="portal-cancel" className="space-y-2">
                   <h3 id="portal-cancel" className="flex items-center gap-2 text-sm font-semibold"><XCircle className="size-4 text-danger" aria-hidden /> Cancel plan</h3>
-                  <p className="text-sm text-muted-foreground">You’ll keep access until {fmt.date(subscription.current_period_end)}. AI agents, voice agents and scheduled posts stop after that.</p>
+                  <p className="text-sm text-muted-foreground">Youâ€™ll keep access until {fmt.date(subscription.current_period_end)}. AI agents, voice agents and scheduled posts stop after that.</p>
                   <OwnerGate>
                     <Button variant="destructive" size="sm" disabled={!canManage} onClick={() => setConfirmCancel(true)}>Cancel plan</Button>
                   </OwnerGate>

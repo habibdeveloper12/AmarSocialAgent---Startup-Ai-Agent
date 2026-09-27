@@ -172,7 +172,7 @@ export function SignUpPage() {
   return (
     <AuthShell>
       <h1 className="text-2xl font-bold tracking-tight">Create your account</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Start your 14-day free trial. No credit card needed.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Start free on the Starter plan. No credit card needed.</p>
       <form onSubmit={submit} className="mt-7 space-y-4">
         <Field label="Full name" htmlFor="name"><Input id="name" required value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></Field>
         <Field label="Work email" htmlFor="su-email"><Input id="su-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></Field>
@@ -289,7 +289,7 @@ export function OnboardingPage() {
     try {
       await backend.invoke('onboard', { businessName: businessName.trim(), industry, timezone })
       await qc.invalidateQueries()
-      toast.success(`${businessName.trim()} is ready`, { description: 'Your 14-day free trial has started. Connect your first channel to begin.' })
+      toast.success(`${businessName.trim()} is ready`, { description: 'You’re on the free Starter plan. Connect your first channel to begin.' })
       navigate('/channels', { replace: true })
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not create your business')

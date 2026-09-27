@@ -2,6 +2,7 @@
 // Prices mirror the Stripe price objects the real `billing` handler checks out against.
 
 import type { PlanId, UsageMetric } from '@shared/types.ts'
+import { fmt } from '@/lib/utils'
 
 export type Interval = 'month' | 'year'
 
@@ -26,14 +27,14 @@ export const PLANS: PlanDef[] = [
     id: 'starter',
     name: 'Starter',
     tagline: 'For solo operators getting organised across a few channels.',
-    monthly: 49,
+    monthly: 0,
     limits: { channels: 3, seats: 2, ai_conversations: 500, voice_minutes: 60, scheduled_posts: 30 },
   },
   {
     id: 'growth',
     name: 'Growth',
     tagline: 'For small teams automating replies and publishing every week.',
-    monthly: 149,
+    monthly: 10,
     limits: { channels: 8, seats: 5, ai_conversations: 2000, voice_minutes: 300, scheduled_posts: 150 },
     popular: true,
   },
@@ -41,14 +42,14 @@ export const PLANS: PlanDef[] = [
     id: 'pro',
     name: 'Pro',
     tagline: 'For busy businesses running AI sales, voice agents and ads.',
-    monthly: 299,
+    monthly: 20,
     limits: { channels: 20, seats: 15, ai_conversations: 10000, voice_minutes: 1500, scheduled_posts: 1000 },
   },
   {
     id: 'agency',
     name: 'Agency',
     tagline: 'For agencies managing many client workspaces under one brand.',
-    monthly: 799,
+    monthly: 50,
     limits: { channels: 100, seats: 50, ai_conversations: 50000, voice_minutes: 6000, scheduled_posts: UNLIMITED },
   },
 ]
@@ -74,6 +75,11 @@ export function monthlyPrice(plan: PlanDef, interval: Interval) {
 /** Amount charged per billing interval. */
 export function intervalPrice(plan: PlanDef, interval: Interval) {
   return interval === 'year' ? monthlyPrice(plan, 'year') * 12 : plan.monthly
+}
+
+/** Formats a plan price; the free Starter plan shows as "Free". */
+export function priceLabel(amount: number, currency: string) {
+  return amount === 0 ? 'Free' : fmt.currency(amount, currency, 0)
 }
 
 export function formatLimit(n: number) {

@@ -24,7 +24,7 @@ export default function TermsPage() {
 
       <Section title="3. Free trial, plans and payment">
         <List items={[
-          'New workspaces start with a 14-day free trial. No payment details are needed to start.',
+          'New workspaces start on the free Starter plan. No payment details are needed to start.',
           'Paid plans are billed in advance, monthly or yearly, in Australian dollars. Prices are shown excluding GST, and GST is added where it applies.',
           'Plans include allowances (for example channels, team seats, AI conversations and voice minutes). If you go over, we may ask you to upgrade or limit usage until the next period.',
           'You can cancel at any time; your plan stays active until the end of the paid period. Except where the law requires, payments are not refundable for partial periods.',

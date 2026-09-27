@@ -1,11 +1,11 @@
-import { differenceInCalendarDays } from 'date-fns'
+﻿import { differenceInCalendarDays } from 'date-fns'
 import { AlertTriangle, ArrowUpRight, CalendarDays, CreditCard, Sparkles, Users } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import type { Subscription } from '@shared/types.ts'
 import { Button } from '@/components/ui/button'
 import { Card, Skeleton } from '@/components/ui/primitives'
 import { fmt } from '@/lib/utils'
-import { intervalPrice, monthlyPrice, PLAN_BY_ID } from './catalogue'
+import { intervalPrice, monthlyPrice, PLAN_BY_ID, priceLabel } from './catalogue'
 import { OwnerGate, SubscriptionStatus, useBillingActions, useCanManageBilling } from './shared'
 
 export function CurrentPlanCardSkeleton() {
@@ -39,9 +39,9 @@ export function CurrentPlanCard({ subscription, currency }: { subscription: Subs
           </div>
           <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h2 className="text-2xl font-semibold tracking-tight">{plan.name}</h2>
-            <span className="text-lg font-semibold tabular-nums">{fmt.currency(intervalPrice(plan, interval), currency, 0)}</span>
+            <span className="text-lg font-semibold tabular-nums">{priceLabel(intervalPrice(plan, interval), currency)}</span>
             <span className="text-sm text-muted-foreground">
-              per {interval === 'year' ? 'year' : 'month'}{interval === 'year' && ` (${fmt.currency(monthlyPrice(plan, 'year'), currency, 0)}/month)`} · ex. GST
+              per {interval === 'year' ? 'year' : 'month'}{interval === 'year' && ` (${fmt.currency(monthlyPrice(plan, 'year'), currency, 0)}/month)`} Â· ex. GST
             </span>
           </div>
           <p className="mt-1 max-w-xl text-sm text-muted-foreground">{plan.tagline}</p>
