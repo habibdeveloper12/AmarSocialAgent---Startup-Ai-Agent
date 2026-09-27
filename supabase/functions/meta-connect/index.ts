@@ -7,7 +7,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { decryptToken, encryptToken } from '../_shared/crypto.ts'
-import { exchangeCode, listPages, metaConfigured, subscribePage, type MetaPage } from '../_shared/meta.ts'
+import { exchangeCode, graph, listPages, metaConfigured, subscribePage, type MetaPage } from '../_shared/meta.ts'
 import { reportError } from '../_shared/monitoring.ts'
 import { syncMetaChannel } from '../_shared/metaSync.ts'
 import { cors, json, makeContext, service } from '../_shared/serve.ts'
@@ -50,6 +50,33 @@ async function syncWorkspace(workspaceId: string, channelId?: string) {
   return results
 }
 
+/** Operator diagnostics: granted scopes (debug_token) and the Page's webhook subscription, per channel. */
+async function diagnoseWorkspace(workspaceId: string) {
+  const ctx = makeContext(service)
+  const appToken = `${Deno.env.get('META_APP_ID')}|${Deno.env.get('META_APP_SECRET')}`
+  const { data: channels } = await service.from('channels').select('*').eq('workspace_id', workspaceId).in('type', ['facebook', 'instagram'])
+  const out = []
+  for (const ch of channels ?? []) {
+    const token = await ctx.getChannelToken(ch.id)
+    if (token === 'mock-token') continue
+    const r: Record<string, unknown> = { channel: ch.name, type: ch.type }
+    try {
+      const dbg: any = await graph('debug_token', { token: appToken, params: { input_token: token } })
+      r.valid = dbg.data?.is_valid
+      r.scopes = dbg.data?.scopes
+      r.expires = dbg.data?.expires_at
+    } catch (e) { r.debugError = e instanceof Error ? e.message : String(e) }
+    if (ch.type === 'facebook') {
+      try {
+        const s: any = await graph(`${ch.external_id}/subscribed_apps`, { token })
+        r.subscribed = (s.data ?? []).map((a: any) => ({ app: a.id, name: a.name, fields: a.subscribed_fields }))
+      } catch (e) { r.subscribeError = e instanceof Error ? e.message : String(e) }
+    }
+    out.push(r)
+  }
+  return out
+}
+
 const background = (p: Promise<unknown>) =>
   (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(p.catch((e) => reportError('meta-sync', e)))
 
@@ -63,7 +90,8 @@ Deno.serve(async (req) => {
     // Scheduled / operator sync with the service role key.
     if (token === Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) {
       const body = await req.json().catch(() => ({}))
-      if (body.step !== 'sync' || !body.workspaceId) return json({ error: 'Only sync is allowed with the service key' }, 400)
+      if (body.step === 'diagnose' && body.workspaceId) return json({ results: await diagnoseWorkspace(body.workspaceId) })
+      if (body.step !== 'sync' || !body.workspaceId) return json({ error: 'Only sync/diagnose are allowed with the service key' }, 400)
       return json({ results: await syncWorkspace(body.workspaceId, body.channelId) })
     }
     const userClient = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false } })

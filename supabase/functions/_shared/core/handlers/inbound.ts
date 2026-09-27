@@ -16,6 +16,8 @@ export async function resolveContact(
   who: { external_id: string; name: string; handle: string; phone?: string | null; email?: string | null; source?: string },
 ): Promise<Contact> {
   const { db } = ctx
+  // Facebook returns a relay placeholder (<id>@facebook.com) instead of a real address: never store or match on it.
+  if (who.email && /@facebook\.com$/i.test(who.email)) who = { ...who, email: null }
   const [identity] = await db.list('contact_identities', {
     filters: [f.eq('workspace_id', channel.workspace_id), f.eq('channel_type', channel.type), f.eq('external_id', who.external_id)],
     limit: 1,
