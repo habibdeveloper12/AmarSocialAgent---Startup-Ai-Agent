@@ -9,7 +9,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import { decryptToken, encryptToken } from '../_shared/crypto.ts'
 import { exchangeCode, listPages, metaConfigured, subscribePage, type MetaPage } from '../_shared/meta.ts'
 import { reportError } from '../_shared/monitoring.ts'
-import { cors, json, service } from '../_shared/serve.ts'
+import { syncMetaChannel } from '../_shared/metaSync.ts'
+import { cors, json, makeContext, service } from '../_shared/serve.ts'
 
 const DEFAULT_SETTINGS = { signature: '', working_hours: 'workspace', ai_agent_id: null, auto_assign: true }
 
@@ -27,12 +28,44 @@ async function upsertChannel(workspaceId: string, type: 'facebook' | 'instagram'
   return row
 }
 
+/** Imports recent history for the workspace's real Facebook/Instagram channels (optionally one channel). */
+async function syncWorkspace(workspaceId: string, channelId?: string) {
+  const ctx = makeContext(service)
+  let q = service.from('channels').select('*').eq('workspace_id', workspaceId).in('type', ['facebook', 'instagram']).neq('status', 'disconnected')
+  if (channelId) q = q.eq('id', channelId)
+  const { data: channels } = await q
+  const results = []
+  for (const ch of channels ?? []) {
+    const token = await ctx.getChannelToken(ch.id)
+    if (token === 'mock-token') continue // seeded demo channel
+    let subscribed = true
+    if (ch.type === 'facebook') {
+      // Re-assert the webhook subscription (idempotent) so new messages keep flowing.
+      await subscribePage(ch.external_id, token).catch((e) => { subscribed = false; reportError('meta-subscribe', e, { workspaceId, channel: ch.name }) })
+    }
+    const r = { ...(await syncMetaChannel(ctx, ch, token)), subscribed }
+    if (r.errors.length) reportError('meta-sync', new Error(r.errors.join('; ')), { workspaceId, channel: ch.name })
+    results.push({ channel: ch.name, type: ch.type, ...r })
+  }
+  return results
+}
+
+const background = (p: Promise<unknown>) =>
+  (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(p.catch((e) => reportError('meta-sync', e)))
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   try {
     if (!metaConfigured()) return json({ error: 'Facebook connection isn’t set up on this server yet.' }, 400)
     const authHeader = req.headers.get('Authorization') ?? ''
     const token = authHeader.replace(/^Bearer\s+/i, '')
+
+    // Scheduled / operator sync with the service role key.
+    if (token === Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) {
+      const body = await req.json().catch(() => ({}))
+      if (body.step !== 'sync' || !body.workspaceId) return json({ error: 'Only sync is allowed with the service key' }, 400)
+      return json({ results: await syncWorkspace(body.workspaceId, body.channelId) })
+    }
     const userClient = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false } })
     const { data: auth } = await userClient.auth.getUser(token)
     if (!auth?.user) return json({ error: 'Not signed in' }, 401)
@@ -76,7 +109,13 @@ Deno.serve(async (req) => {
         if (wantIg && p.instagram) connected.push(await upsertChannel(body.workspaceId, 'instagram', { external_id: p.instagram.id, name: p.instagram.name, handle: `@${p.instagram.username}`, avatar_url: p.instagram.picture, followers: p.instagram.followers }, p.access_token))
       }
       await service.from('meta_oauth_grants').delete().eq('id', grant.id)
+      // Pull in recent conversations, posts and comments without making the user wait.
+      background(syncWorkspace(body.workspaceId))
       return json({ connected, warnings })
+    }
+
+    if (body.step === 'sync') {
+      return json({ results: await syncWorkspace(body.workspaceId, body.channelId) })
     }
 
     return json({ error: 'Unknown step' }, 400)

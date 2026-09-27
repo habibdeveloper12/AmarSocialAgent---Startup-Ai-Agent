@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence } from 'framer-motion'
 import { AlertTriangle, CheckCircle2, LayoutGrid, Plug, Search, ShieldAlert, Users } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
@@ -18,6 +19,7 @@ import { ChannelSettingsSheet } from './ChannelSettingsSheet'
 import { ChannelTypeCard, type ChannelActions } from './ChannelTypeCard'
 import { ConnectDialog } from './ConnectDialog'
 import { MetaCallback } from './MetaCallback'
+import { META_ENABLED } from './metaLogin'
 import { effectiveHealth } from './channelUtils'
 
 type Filter = 'all' | 'connected' | 'attention' | 'available'
@@ -41,7 +43,8 @@ export default function Channels() {
 }
 
 function ChannelsPage() {
-  const { can } = useWorkspace()
+  const { can, backend } = useWorkspace()
+  const qc = useQueryClient()
   const [params, setParams] = useSearchParams()
   const filter = (params.get('filter') as Filter) || 'all'
   const [query, setQuery] = useState('')
@@ -96,6 +99,21 @@ function ChannelsPage() {
     reconnect: (ch) => { setReconnecting(ch); setConnectType(ch.type); setConnectOpen(true) },
     disconnect: (ch) => setDisconnecting(ch),
     settings: (ch) => setSettingsId(ch.id),
+    sync: META_ENABLED
+      ? (ch) => {
+          const job = backend.invoke<{ results: { conversations: number; messages: number; posts: number; comments: number; errors: string[] }[] }>('meta-connect', { step: 'sync', channelId: ch.id, workspaceId: ch.workspace_id })
+          toast.promise(job, {
+            loading: `Importing from ${ch.name}…`,
+            success: (r) => {
+              qc.invalidateQueries()
+              const t = r.results.reduce((a, x) => ({ c: a.c + x.conversations, m: a.m + x.messages, p: a.p + x.posts, k: a.k + x.comments }), { c: 0, m: 0, p: 0, k: 0 })
+              const missing = r.results.some((x) => x.errors.some((e) => e.includes('pages_read_user_content')))
+              return `Imported ${t.c} conversations, ${t.m} messages, ${t.p} posts and ${t.k} comments${missing ? ' — posts need the pages_read_user_content permission' : ''}`
+            },
+            error: (e) => (e instanceof Error ? e.message : 'Import failed'),
+          })
+        }
+      : undefined,
   }
 
   const confirmDisconnect = () => {

@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { AlertTriangle, Bot, Clock, MoreHorizontal, Plus, RefreshCw, Settings2, Unplug, Users } from 'lucide-react'
+import { AlertTriangle, Bot, Clock, Download, MoreHorizontal, Plus, RefreshCw, Settings2, Unplug, Users } from 'lucide-react'
 import { CHANNELS, type ChannelType } from '@shared/channels.ts'
 import type { AiAgent, Channel } from '@shared/types.ts'
 import { ChannelIcon } from '@/components/channel'
@@ -16,6 +16,8 @@ export interface ChannelActions {
   reconnect: (ch: Channel) => void
   disconnect: (ch: Channel) => void
   settings: (ch: Channel) => void
+  /** Imports recent conversations, posts and comments (real Meta channels only). */
+  sync?: (ch: Channel) => void
 }
 
 const MESSAGING_ONLY: ChannelType[] = ['whatsapp', 'live_chat', 'sms', 'email']
@@ -74,6 +76,11 @@ function AccountRow({ ch, agents, actions }: { ch: Channel; agents: AiAgent[] | 
               <Guarded permission="channels.manage" className="block">
                 {(d) => <DropdownMenuItem disabled={d} onSelect={() => actions.reconnect(ch)}><RefreshCw /> Refresh connection</DropdownMenuItem>}
               </Guarded>
+              {actions.sync && (ch.type === 'facebook' || ch.type === 'instagram') && (
+                <Guarded permission="channels.manage" className="block">
+                  {(d) => <DropdownMenuItem disabled={d} onSelect={() => actions.sync!(ch)}><Download /> Import recent messages &amp; posts</DropdownMenuItem>}
+                </Guarded>
+              )}
               <DropdownMenuSeparator />
               <Guarded permission="channels.manage" className="block">
                 {(d) => <DropdownMenuItem destructive disabled={d} onSelect={() => actions.disconnect(ch)}><Unplug /> Disconnect</DropdownMenuItem>}
