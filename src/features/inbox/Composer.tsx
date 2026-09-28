@@ -4,6 +4,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Clock, FileText, Loader2, Lock, Paperclip, Send, Smile, Sparkles, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { toast } from 'sonner'
 import { CHANNELS, messagingWindowState } from '@shared/channels.ts'
 import type { Attachment, Contact, Conversation } from '@shared/types.ts'
 import { useWorkspace } from '@/app/session'
@@ -75,6 +76,7 @@ function ModeToggle({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void 
 }
 
 function FreeComposer({ conv, lastInboundText, mode, setMode, onSent }: { conv: Conversation; lastInboundText: string | null; mode: Mode; setMode: (m: Mode) => void; onSent: () => void }) {
+  const { backend } = useWorkspace()
   const [text, setText] = useState('')
   const [files, setFiles] = useState<Attachment[]>([])
   const [emojiOpen, setEmojiOpen] = useState(false)
@@ -142,7 +144,7 @@ function FreeComposer({ conv, lastInboundText, mode, setMode, onSent }: { conv: 
 
   const submit = () => {
     const body = text.trim()
-    if ((!body && !files.length) || send.isPending) return
+    if ((!body && !files.length) || send.isPending || uploading > 0) return
     send.mutate(
       { conversationId: conv.id, body, note: mode === 'note' || undefined, attachments: files.length ? files : undefined },
       {
@@ -168,20 +170,31 @@ function FreeComposer({ conv, lastInboundText, mode, setMode, onSent }: { conv: 
     }
   }
 
-  const onFiles = (list: FileList | null) => {
+  // Files are uploaded straight away so the platform (Messenger, Instagram…) can fetch them by public URL.
+  const [uploading, setUploading] = useState(0)
+  const onFiles = async (list: FileList | null) => {
     if (!list) return
-    const next = [...list].slice(0, 4).map<Attachment>((file) => ({
-      type: file.type.startsWith('image/') ? 'image' : file.type.startsWith('audio/') ? 'audio' : file.type.startsWith('video/') ? 'video' : 'file',
-      url: URL.createObjectURL(file),
-      name: file.name,
-      size: file.size,
-    }))
-    setFiles((f) => [...f, ...next].slice(0, 4))
+    const picked = [...list].slice(0, Math.max(0, 4 - files.length))
+    setUploading((n) => n + picked.length)
+    for (const file of picked) {
+      try {
+        const url = await backend.uploadFile(conv.workspace_id, file, file.name)
+        const att: Attachment = {
+          type: file.type.startsWith('image/') ? 'image' : file.type.startsWith('audio/') ? 'audio' : file.type.startsWith('video/') ? 'video' : 'file',
+          url, name: file.name, size: file.size,
+        }
+        setFiles((f) => [...f, att].slice(0, 4))
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : `Couldn’t upload ${file.name}`)
+      } finally {
+        setUploading((n) => n - 1)
+      }
+    }
   }
 
   const note = mode === 'note'
   const sendButton = (
-    <Button size="sm" onClick={submit} loading={send.isPending} disabled={!text.trim() && !files.length} className={cn(note && 'bg-warning hover:bg-warning/90')}>
+    <Button size="sm" onClick={submit} loading={send.isPending || uploading > 0} disabled={(!text.trim() && !files.length) || uploading > 0} className={cn(note && 'bg-warning hover:bg-warning/90')}>
       {!send.isPending && (note ? <Lock /> : <Send />)}
       {note ? 'Add note' : 'Send'}
     </Button>

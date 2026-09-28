@@ -237,24 +237,35 @@ export async function cropImage(src: string, area: { x: number; y: number; width
 }
 
 /** Uploads files: images are downscaled to ≤1280px; small videos are stored as-is. */
-export async function filesToAssets(files: File[], folder: string): Promise<Partial<MediaAsset>[]> {
+/** Uploads a file and returns its public URL (backend.uploadFile bound to the workspace). */
+export type Uploader = (file: Blob, name: string) => Promise<string>
+
+export async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
+  return (await fetch(dataUrl)).blob()
+}
+
+export async function filesToAssets(files: File[], folder: string, upload: Uploader): Promise<Partial<MediaAsset>[]> {
   const out: Partial<MediaAsset>[] = []
   for (const file of files) {
     if (file.type.startsWith('image/')) {
       const raw = await readFileAsDataUrl(file)
       const keepPng = file.type === 'image/png' || file.type === 'image/gif' || file.type === 'image/svg+xml'
       const d = await downscale(raw, 1280, keepPng ? 'image/png' : 'image/jpeg')
-      out.push({ type: 'image', url: d.url, thumbnail_url: null, name: file.name, width: d.width, height: d.height, size: d.size, alt_text: '', duration: null, folder })
+      const name = keepPng ? file.name : file.name.replace(/\.[a-z0-9]+$/i, '') + '.jpg'
+      const url = await upload(await dataUrlToBlob(d.url), name)
+      out.push({ type: 'image', url, thumbnail_url: null, name: file.name, width: d.width, height: d.height, size: d.size, alt_text: '', duration: null, folder })
     } else if (file.type.startsWith('video/')) {
-      if (file.size > 12e6) throw new Error(`${file.name} is larger than 12 MB. Trim or compress it first.`)
-      const url = await readFileAsDataUrl(file)
+      if (file.size > 25e6) throw new Error(`${file.name} is larger than 25 MB. Trim or compress it first.`)
+      const local = URL.createObjectURL(file)
       const meta = await new Promise<{ w: number; h: number; d: number }>((resolve) => {
         const v = document.createElement('video')
         v.preload = 'metadata'
         v.onloadedmetadata = () => resolve({ w: v.videoWidth || 1080, h: v.videoHeight || 1920, d: Math.round(v.duration || 0) })
         v.onerror = () => resolve({ w: 1080, h: 1920, d: 0 })
-        v.src = url
+        v.src = local
       })
+      URL.revokeObjectURL(local)
+      const url = await upload(file, file.name)
       out.push({ type: 'video', url, thumbnail_url: null, name: file.name, width: meta.w, height: meta.h, size: file.size, alt_text: '', duration: meta.d, folder })
     } else {
       throw new Error(`${file.name} isn’t an image or video`)

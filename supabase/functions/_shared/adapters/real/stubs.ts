@@ -35,6 +35,9 @@ export function metaChannel(type: 'facebook' | 'instagram'): ChannelAdapter {
     listAccounts: async () => todo('Listing accounts here (use the meta-connect function)'),
     async publish(input) {
       if (input.token === 'mock-token') return demoChannel(type).publish(input)
+      if (input.mediaUrls.some((u) => !/^https:\/\//.test(u))) {
+        return { ok: false, error: 'Some media isn’t uploaded to your library yet (it was added before uploads were enabled). Remove it and upload it again.', retryable: false }
+      }
       try {
         const id = type === 'instagram'
           ? await meta.publishToInstagram(input.accountId, input.token, input.body, input.mediaUrls)
@@ -47,6 +50,9 @@ export function metaChannel(type: 'facebook' | 'instagram'): ChannelAdapter {
     async sendMessage(input) {
       if (input.token === 'mock-token') return demoChannel(type).sendMessage(input)
       if (!input.to) return { ok: false, error: 'This contact has no Messenger/Instagram id to reply to.' }
+      if ((input.attachments ?? []).some((a) => !/^https:\/\//.test(a.url))) {
+        return { ok: false, error: 'An attachment didn’t finish uploading. Remove it and attach it again.' }
+      }
       try {
         const id = await meta.sendDm(input.token, input.to, input.body, (input.attachments ?? []).map((a) => ({ type: a.type, url: a.url })))
         return { ok: true, external_id: id }

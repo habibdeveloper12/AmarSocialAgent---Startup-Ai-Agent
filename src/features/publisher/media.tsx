@@ -16,17 +16,19 @@ import { Dialog, DialogBody, DialogContent, DialogFooter, Tooltip } from '@/comp
 import { Badge, Field, Input, Skeleton, Textarea } from '@/components/ui/primitives'
 import { useInsert, useUpdate } from '@/data/hooks'
 import { cn, fmt } from '@/lib/utils'
-import { cropImage, filesToAssets } from './lib'
+import { useWorkspace } from '@/app/session'
+import { cropImage, dataUrlToBlob, filesToAssets } from './lib'
 
 // ─── Upload ───────────────────────────────────────────────────────────────
 export function useMediaUpload() {
   const insert = useInsert('media_assets')
+  const { backend, workspaceId } = useWorkspace()
   const [uploading, setUploading] = useState(false)
   const upload = useCallback(async (files: FileList | File[] | null, folder = 'Uploads'): Promise<MediaAsset[]> => {
     if (!files || !files.length) return []
     setUploading(true)
     try {
-      const rows = await filesToAssets([...files], folder)
+      const rows = await filesToAssets([...files], folder, (blob, name) => backend.uploadFile(workspaceId, blob, name))
       const created = await insert.mutateAsync(rows)
       toast.success(created.length === 1 ? `Uploaded ${created[0].name}` : `Uploaded ${created.length} files`)
       return created
@@ -36,7 +38,7 @@ export function useMediaUpload() {
     } finally {
       setUploading(false)
     }
-  }, [insert])
+  }, [insert, backend, workspaceId])
   return { upload, uploading }
 }
 
@@ -172,6 +174,7 @@ export function CropDialog({ asset, onClose, onCropped }: { asset: MediaAsset | 
   const [area, setArea] = useState<Area | null>(null)
   const [saving, setSaving] = useState(false)
   const insert = useInsert('media_assets')
+  const { backend, workspaceId } = useWorkspace()
 
   const save = async () => {
     if (!asset || !area) return
@@ -179,7 +182,8 @@ export function CropDialog({ asset, onClose, onCropped }: { asset: MediaAsset | 
     try {
       const out = await cropImage(asset.url, area)
       const base = asset.name.replace(/\.[a-z0-9]+$/i, '')
-      const [created] = await insert.mutateAsync({ type: 'image', url: out.url, thumbnail_url: null, name: `${base}-cropped.jpg`, width: out.width, height: out.height, size: out.size, alt_text: asset.alt_text, duration: null, folder: asset.folder })
+      const url = await backend.uploadFile(workspaceId, await dataUrlToBlob(out.url), `${base}-cropped.jpg`)
+      const [created] = await insert.mutateAsync({ type: 'image', url, thumbnail_url: null, name: `${base}-cropped.jpg`, width: out.width, height: out.height, size: out.size, alt_text: asset.alt_text, duration: null, folder: asset.folder })
       toast.success('Saved a cropped copy to your library')
       onCropped(created)
       onClose()

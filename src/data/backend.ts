@@ -32,6 +32,8 @@ export interface Backend {
     onChange(cb: (user: SessionUser | null) => void): () => void
   }
   invoke<T = unknown>(fn: string, body: Record<string, unknown>): Promise<T>
+  /** Stores a file in the workspace's media folder and returns a public https URL (platforms fetch media from it). */
+  uploadFile(workspaceId: string, file: Blob, name: string): Promise<string>
   subscribe(table: TableName, workspaceId: string, cb: (e: ChangeEvent) => void): () => void
 }
 
@@ -98,6 +100,14 @@ function supabaseBackend(): Backend {
       }
       if (data?.error) throw new Error(data.error)
       return data
+    },
+    async uploadFile(workspaceId, file, name) {
+      if (file.size > 25e6) throw new Error(`${name} is larger than 25 MB — Facebook and Instagram won’t accept it.`)
+      const safe = name.toLowerCase().replace(/[^a-z0-9.]+/g, '-').replace(/^-+|-+$/g, '').slice(-80) || 'file'
+      const path = `${workspaceId}/${new Date().toISOString().slice(0, 7)}/${crypto.randomUUID()}-${safe}`
+      const { error } = await client.storage.from('media').upload(path, file, { contentType: file.type || undefined, cacheControl: '31536000', upsert: false })
+      if (error) throw new Error(`Upload failed: ${error.message}`)
+      return client.storage.from('media').getPublicUrl(path).data.publicUrl
     },
     subscribe(table, workspaceId, cb) {
       const ch = client
@@ -197,6 +207,15 @@ async function demoBackend(): Promise<Backend> {
         listeners.add(cb)
         return () => listeners.delete(cb)
       },
+    },
+    // Demo mode keeps files in the browser (data URL), since nothing leaves the device.
+    async uploadFile(_workspaceId, file) {
+      return await new Promise<string>((resolve, reject) => {
+        const r = new FileReader()
+        r.onload = () => resolve(String(r.result))
+        r.onerror = () => reject(r.error)
+        r.readAsDataURL(file)
+      })
     },
     async invoke(fn, body) {
       const handler = HANDLERS[fn]
