@@ -7,6 +7,7 @@ import { ChannelIcon } from '@/components/channel'
 import { Button } from '@/components/ui/button'
 import { RadioCards, Select, Switch } from '@/components/ui/form-controls'
 import { Sheet, SheetContent } from '@/components/ui/overlays'
+import { META_ENABLED } from './metaLogin'
 import { Field, Input, Separator, Textarea } from '@/components/ui/primitives'
 import { useUpdate } from '@/data/hooks'
 import { useWorkspace } from '@/app/session'
@@ -22,8 +23,10 @@ export function ChannelSettingsSheet({ channel, agents, open, onOpenChange, read
   onOpenChange: (v: boolean) => void
   readOnly: boolean
 }) {
-  const { workspace } = useWorkspace()
+  const { workspace, backend } = useWorkspace()
   const [form, setForm] = useState<ChannelSettings | null>(null)
+  const [welcome, setWelcome] = useState<{ greeting: string; ice_breakers: string[] }>({ greeting: '', ice_breakers: [] })
+  const metaWelcome = META_ENABLED && (channel?.type === 'facebook' || channel?.type === 'instagram')
   const updateChannel = useUpdate('channels')
   const updateAgent = useUpdate('ai_agents')
   const [saving, setSaving] = useState(false)
@@ -39,6 +42,7 @@ export function ChannelSettingsSheet({ channel, agents, open, onOpenChange, read
       ai_agent_id: current?.id ?? null,
       auto_assign: channel.settings?.auto_assign ?? true,
     })
+    setWelcome({ greeting: channel.settings?.welcome?.greeting ?? '', ice_breakers: channel.settings?.welcome?.ice_breakers ?? [] })
     // Only when opening a different channel.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channel?.id, open])
@@ -50,8 +54,13 @@ export function ChannelSettingsSheet({ channel, agents, open, onOpenChange, read
     if (!form) return
     setSaving(true)
     try {
-      const settings: ChannelSettings = { ...form, custom_hours: form.working_hours === 'custom' ? form.custom_hours : undefined }
+      // Keep settings this form doesn't edit (e.g. meta_user_id).
+      const settings: ChannelSettings = { ...channel.settings, ...form, custom_hours: form.working_hours === 'custom' ? form.custom_hours : undefined }
       await updateChannel.mutateAsync({ id: channel.id, patch: { settings } })
+      const w = channel.settings?.welcome
+      if (metaWelcome && (welcome.greeting !== (w?.greeting ?? '') || welcome.ice_breakers.join('\n') !== (w?.ice_breakers ?? []).join('\n'))) {
+        await backend.invoke('meta-connect', { step: 'welcome', channelId: channel.id, workspaceId: channel.workspace_id, greeting: welcome.greeting, iceBreakers: welcome.ice_breakers })
+      }
       // Keep ai_agents.channel_ids in step with the channel's assignment.
       for (const a of agents ?? []) {
         const has = a.channel_ids.includes(channel.id)
@@ -62,8 +71,9 @@ export function ChannelSettingsSheet({ channel, agents, open, onOpenChange, read
       }
       toast.success('Channel settings saved')
       onOpenChange(false)
-    } catch {
-      /* hooks already toast the error */
+    } catch (e) {
+      // Mutation hooks toast their own errors; the welcome-screen call doesn't.
+      if (e instanceof Error && !updateChannel.isError) toast.error(e.message)
     } finally {
       setSaving(false)
     }
@@ -86,6 +96,31 @@ export function ChannelSettingsSheet({ channel, agents, open, onOpenChange, read
               <Field label="Default signature" hint="Appended to replies sent from this channel. Leave blank for none.">
                 <Textarea value={form.signature} onChange={(e) => setForm({ ...form, signature: e.target.value })} placeholder={`— The ${workspace.name} team`} className="min-h-[72px]" />
               </Field>
+
+              {metaWelcome && (
+                <>
+                  <Separator />
+                  <div className="space-y-3">
+                    <div>
+                      <h3 className="text-sm font-semibold">Welcome screen</h3>
+                      <p className="text-xs text-muted-foreground">What people see before they send their first message. Tapping a question sends it, so your AI agent can answer straight away.</p>
+                    </div>
+                    {channel.type === 'facebook' && (
+                      <Field label="Greeting" hint={`${welcome.greeting.length}/160 characters. Use {{user_first_name}} to greet people by name.`}>
+                        <Textarea value={welcome.greeting} maxLength={160} onChange={(e) => setWelcome({ ...welcome, greeting: e.target.value })} placeholder={`Hi {{user_first_name}}! Thanks for contacting ${workspace.name}.`} className="min-h-15" />
+                      </Field>
+                    )}
+                    <Field label="Suggested questions" hint="Up to 4, one per line (80 characters each).">
+                      <Textarea
+                        value={welcome.ice_breakers.join('\n')}
+                        onChange={(e) => setWelcome({ ...welcome, ice_breakers: e.target.value.split('\n').slice(0, 4).map((q) => q.slice(0, 80)) })}
+                        placeholder={'What are your opening hours?\nHow much does it cost?\nCan I book an appointment?'}
+                        className="min-h-22"
+                      />
+                    </Field>
+                  </div>
+                </>
+              )}
 
               <Separator />
 

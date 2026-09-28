@@ -68,6 +68,10 @@ export interface ChannelSettings {
   custom_hours?: BusinessHours
   ai_agent_id: string | null
   auto_assign: boolean
+  /** Messenger / Instagram welcome screen. */
+  welcome?: { greeting: string; ice_breakers: string[] }
+  /** App-scoped id of the Facebook user who connected this channel (for Meta's deauthorise callback). */
+  meta_user_id?: string
 }
 
 export interface Channel extends Tenant {

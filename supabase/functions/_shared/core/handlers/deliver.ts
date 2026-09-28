@@ -14,7 +14,7 @@ export async function deliverMessage(
   ctx: HandlerContext,
   conv: Conversation,
   msg: Message,
-  input: { body: string; attachments?: Attachment[]; template?: string | null },
+  input: { body: string; attachments?: Attachment[]; template?: string | null; humanAgent?: boolean },
 ): Promise<Message> {
   const { db, adapters } = ctx
   const channel = await db.get('channels', conv.channel_id)
@@ -28,6 +28,8 @@ export async function deliverMessage(
       body: input.body,
       attachments: input.attachments,
       template: input.template ?? undefined,
+      quickReplies: msg.meta.quick_replies,
+      humanAgent: input.humanAgent,
     })
   } catch (e) {
     res = { ok: false, error: e instanceof Error ? e.message : String(e) }

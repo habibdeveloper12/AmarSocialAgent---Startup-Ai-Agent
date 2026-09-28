@@ -240,7 +240,15 @@ export async function replyPrivately(ctx: HandlerContext, commentId: string, tex
   if (!channel) throw new Error('Channel not found')
   if (!channel.settings) throw new Error('Channel misconfigured')
   if (!channelSupports(channel.type, 'can_send_dms')) throw new Error(unsupportedReason(channel.type, 'can_send_dms'))
-  const contact = await resolveContact(ctx, channel, { external_id: `commenter:${comment.author_name}`, name: comment.author_name, handle: comment.author_name, source: `${channel.type} comment` })
+  // Real platforms (Meta Private Replies): the DM goes to the commenter and returns their messaging id.
+  const adapter = ctx.adapters.channel(channel.type)
+  let recipientId: string | undefined
+  if (adapter.privateReply && comment.external_id) {
+    const res = await adapter.privateReply({ accountId: channel.external_id, token: await ctx.getChannelToken(channel.id), commentId: comment.external_id, body: text })
+    if (!res.ok) throw new Error(res.error ?? 'Private reply failed')
+    recipientId = res.recipientId
+  }
+  const contact = await resolveContact(ctx, channel, { external_id: recipientId ?? `commenter:${comment.author_name}`, name: comment.author_name, handle: comment.author_name, source: `${channel.type} comment` })
   const [conversation] = await db.insert('conversations', {
     workspace_id: channel.workspace_id,
     contact_id: contact.id,

@@ -40,8 +40,10 @@ export function metaChannel(type: 'facebook' | 'instagram'): ChannelAdapter {
       }
       try {
         const id = type === 'instagram'
-          ? await meta.publishToInstagram(input.accountId, input.token, input.body, input.mediaUrls)
-          : await meta.publishToPage(input.accountId, input.token, input.body, input.mediaUrls)
+          ? await meta.publishToInstagram(input.accountId, input.token, input.body, input.mediaUrls, input.postType)
+          : await meta.publishToPage(input.accountId, input.token, input.body, input.mediaUrls, input.postType)
+        // First comment is best effort: the post is already live if it fails.
+        if (input.firstComment?.trim() && input.postType !== 'story') await meta.addFirstComment(type, id, input.firstComment, input.token).catch(() => undefined)
         return { ok: true, external_id: id }
       } catch (e) {
         return fail(e)
@@ -54,7 +56,7 @@ export function metaChannel(type: 'facebook' | 'instagram'): ChannelAdapter {
         return { ok: false, error: 'An attachment didn’t finish uploading. Remove it and attach it again.' }
       }
       try {
-        const id = await meta.sendDm(input.token, input.to, input.body, (input.attachments ?? []).map((a) => ({ type: a.type, url: a.url })))
+        const id = await meta.sendDm(input.token, input.to, input.body, (input.attachments ?? []).map((a) => ({ type: a.type, url: a.url })), { quickReplies: input.quickReplies, humanAgent: input.humanAgent })
         return { ok: true, external_id: id }
       } catch (e) {
         return fail(e)
@@ -65,6 +67,15 @@ export function metaChannel(type: 'facebook' | 'instagram'): ChannelAdapter {
       try {
         await meta.replyToComment(type, input.commentId, input.body, input.token)
         return { ok: true }
+      } catch (e) {
+        return fail(e)
+      }
+    },
+    async privateReply(input) {
+      if (input.token === 'mock-token') return { ok: true }
+      try {
+        const r = await meta.sendPrivateReply(input.token, input.commentId, input.body)
+        return { ok: true, recipientId: r.recipientId }
       } catch (e) {
         return fail(e)
       }

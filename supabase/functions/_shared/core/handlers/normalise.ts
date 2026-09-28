@@ -49,10 +49,20 @@ export function normaliseWebhook(channel: ChannelType, payload: any): Normalised
         for (const m of entry.messaging ?? []) {
           // Echoes are our own outgoing messages; reads/deliveries/reactions carry no content.
           if (m.message?.is_echo || String(m.sender?.id) === accountId) continue
-          const text = m.message?.text ?? m.postback?.title ?? ''
-          const attachments = (m.message?.attachments ?? [])
-            .filter((a: any) => a.payload?.url)
-            .map((a: any) => ({ type: a.type === 'image' ? 'image' : a.type === 'audio' ? 'audio' : a.type === 'video' ? 'video' : 'file', url: a.payload.url, name: a.type }))
+          const rawAtts: any[] = m.message?.attachments ?? []
+          const mention = rawAtts.some((a) => a.type === 'story_mention')
+          const storyReply = m.message?.reply_to?.story
+          let text = m.message?.text ?? m.postback?.title ?? ''
+          // Instagram: story mentions arrive as an attachment; story replies carry the story they answer.
+          if (mention && !text) text = '📣 Mentioned you in their story'
+          if (storyReply) text = `↩️ Replied to your story: ${text}`
+          const attachments: Attachment[] = [
+            ...rawAtts.filter((a: any) => a.payload?.url).map((a: any): Attachment => ({
+              type: a.type === 'image' || a.type === 'story_mention' ? 'image' : a.type === 'audio' ? 'audio' : a.type === 'video' || a.type === 'ig_reel' || a.type === 'reel' ? 'video' : 'file',
+              url: a.payload.url, name: a.type === 'story_mention' ? 'Story mention' : a.type,
+            })),
+            ...(storyReply?.url ? [{ type: 'image' as const, url: storyReply.url, name: 'Your story' }] : []),
+          ]
           if (!text && !attachments.length) continue
           out.push({
             kind: 'message',

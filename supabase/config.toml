@@ -419,3 +419,7 @@ enabled = true
 # Channel webhook receivers are called by external platforms and verify their own signatures.
 [functions.webhook]
 verify_jwt = false
+
+# Meta deauthorise / data-deletion callbacks (verified by signed_request instead of a JWT).
+[functions.meta-callbacks]
+verify_jwt = false

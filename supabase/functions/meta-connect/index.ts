@@ -7,20 +7,22 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { decryptToken, encryptToken } from '../_shared/crypto.ts'
-import { exchangeCode, graph, listPages, metaConfigured, subscribePage, type MetaPage } from '../_shared/meta.ts'
+import { exchangeCode, graph, listPages, metaConfigured, setWelcome, subscribePage, type MetaPage } from '../_shared/meta.ts'
 import { reportError } from '../_shared/monitoring.ts'
 import { syncMetaChannel } from '../_shared/metaSync.ts'
 import { cors, json, makeContext, service } from '../_shared/serve.ts'
 
 const DEFAULT_SETTINGS = { signature: '', working_hours: 'workspace', ai_agent_id: null, auto_assign: true }
 
-async function upsertChannel(workspaceId: string, type: 'facebook' | 'instagram', a: { external_id: string; name: string; handle: string; avatar_url: string | null; followers: number }, pageToken: string) {
+async function upsertChannel(workspaceId: string, type: 'facebook' | 'instagram', a: { external_id: string; name: string; handle: string; avatar_url: string | null; followers: number }, pageToken: string, metaUserId: string | null) {
   const now = new Date().toISOString()
   const patch = { name: a.name, handle: a.handle, avatar_url: a.avatar_url, followers: a.followers, status: 'connected', token_expires_at: null, error_message: null, connected_at: now, last_synced_at: now }
-  const { data: existing } = await service.from('channels').select('id').eq('workspace_id', workspaceId).eq('type', type).eq('external_id', a.external_id).maybeSingle()
+  const { data: existing } = await service.from('channels').select('id, settings').eq('workspace_id', workspaceId).eq('type', type).eq('external_id', a.external_id).maybeSingle()
+  // The connecting Facebook user's app-scoped id lets the deauthorise/data-deletion callbacks find this channel.
+  const settings = { ...(existing?.settings ?? DEFAULT_SETTINGS), ...(metaUserId ? { meta_user_id: metaUserId } : {}) }
   const { data: row, error } = existing
-    ? await service.from('channels').update(patch).eq('id', existing.id).select().single()
-    : await service.from('channels').insert({ workspace_id: workspaceId, type, external_id: a.external_id, settings: DEFAULT_SETTINGS, ...patch }).select().single()
+    ? await service.from('channels').update({ ...patch, settings }).eq('id', existing.id).select().single()
+    : await service.from('channels').insert({ workspace_id: workspaceId, type, external_id: a.external_id, settings, ...patch }).select().single()
   if (error) throw error
   const { error: secretErr } = await service.from('channel_secrets').upsert({ channel_id: row.id, workspace_id: workspaceId, access_token_encrypted: await encryptToken(pageToken), updated_at: now })
   if (secretErr) throw secretErr
@@ -91,6 +93,13 @@ Deno.serve(async (req) => {
     if (token === Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) {
       const body = await req.json().catch(() => ({}))
       if (body.step === 'diagnose' && body.workspaceId) return json({ results: await diagnoseWorkspace(body.workspaceId) })
+      // Hourly cron: refresh insights and pick up anything a webhook missed, for every workspace with real Meta channels.
+      if (body.step === 'sync-all') {
+        const { data: rows } = await service.from('channel_secrets').select('workspace_id, channels!inner(type, status)').like('access_token_encrypted', 'v1:%').in('channels.type', ['facebook', 'instagram']).neq('channels.status', 'disconnected')
+        const ids = [...new Set((rows ?? []).map((r: any) => r.workspace_id as string))]
+        for (const id of ids) await syncWorkspace(id).catch((e) => reportError('meta-sync-all', e, { workspaceId: id }))
+        return json({ workspaces: ids.length })
+      }
       if (body.step !== 'sync' || !body.workspaceId) return json({ error: 'Only sync/diagnose are allowed with the service key' }, 400)
       return json({ results: await syncWorkspace(body.workspaceId, body.channelId) })
     }
@@ -119,7 +128,9 @@ Deno.serve(async (req) => {
     if (body.step === 'connect') {
       const { data: grant } = await service.from('meta_oauth_grants').select('*').eq('id', body.grantId).eq('user_id', auth.user.id).eq('workspace_id', body.workspaceId).maybeSingle()
       if (!grant || new Date(grant.expires_at).getTime() < Date.now()) return json({ error: 'This Facebook login has expired. Please connect again.' }, 400)
-      const pages: MetaPage[] = await listPages(await decryptToken(grant.token_encrypted))
+      const userToken = await decryptToken(grant.token_encrypted)
+      const pages: MetaPage[] = await listPages(userToken)
+      const metaUserId = ((await graph<any>('me', { token: userToken, params: { fields: 'id' } }).catch(() => null))?.id as string | undefined) ?? null
       const pageIds = new Set<string>(body.pageIds ?? [])
       const igIds = new Set<string>(body.instagramIds ?? [])
       const connected = []
@@ -133,13 +144,25 @@ Deno.serve(async (req) => {
         } catch (e) {
           warnings.push(`${p.name}: couldn’t subscribe to new messages (${e instanceof Error ? e.message : e})`)
         }
-        if (wantPage) connected.push(await upsertChannel(body.workspaceId, 'facebook', { external_id: p.id, name: p.name, handle: p.username ? `@${p.username}` : '', avatar_url: p.picture, followers: p.followers }, p.access_token))
-        if (wantIg && p.instagram) connected.push(await upsertChannel(body.workspaceId, 'instagram', { external_id: p.instagram.id, name: p.instagram.name, handle: `@${p.instagram.username}`, avatar_url: p.instagram.picture, followers: p.instagram.followers }, p.access_token))
+        if (wantPage) connected.push(await upsertChannel(body.workspaceId, 'facebook', { external_id: p.id, name: p.name, handle: p.username ? `@${p.username}` : '', avatar_url: p.picture, followers: p.followers }, p.access_token, metaUserId))
+        if (wantIg && p.instagram) connected.push(await upsertChannel(body.workspaceId, 'instagram', { external_id: p.instagram.id, name: p.instagram.name, handle: `@${p.instagram.username}`, avatar_url: p.instagram.picture, followers: p.instagram.followers }, p.access_token, metaUserId))
       }
       await service.from('meta_oauth_grants').delete().eq('id', grant.id)
       // Pull in recent conversations, posts and comments without making the user wait.
       background(syncWorkspace(body.workspaceId))
       return json({ connected, warnings })
+    }
+
+    // Messenger / Instagram welcome screen (greeting + ice-breaker questions).
+    if (body.step === 'welcome') {
+      const { data: ch } = await service.from('channels').select('*').eq('id', body.channelId).eq('workspace_id', body.workspaceId).maybeSingle()
+      if (!ch || (ch.type !== 'facebook' && ch.type !== 'instagram')) return json({ error: 'Channel not found' }, 404)
+      const pageToken = await makeContext(service).getChannelToken(ch.id)
+      const greeting = String(body.greeting ?? '')
+      const iceBreakers = (Array.isArray(body.iceBreakers) ? body.iceBreakers : []).map(String)
+      if (pageToken !== 'mock-token') await setWelcome(pageToken, ch.type, greeting, iceBreakers)
+      await service.from('channels').update({ settings: { ...ch.settings, welcome: { greeting, ice_breakers: iceBreakers } } }).eq('id', ch.id)
+      return json({ ok: true })
     }
 
     if (body.step === 'sync') {

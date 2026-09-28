@@ -24,15 +24,20 @@ export async function sendAgentMessage(
   }
 
   const window = messagingWindowState(conv.channel_type, conv.last_inbound_at, ctx.now())
-  if (!window.open && !input.template) {
-    throw new Error('The messaging window has closed. Send an approved template message instead.')
+  // Messenger/Instagram: a human agent may still reply for 7 days after the customer's last message (HUMAN_AGENT tag).
+  const sinceInbound = conv.last_inbound_at ? (ctx.now().getTime() - new Date(conv.last_inbound_at).getTime()) / 36e5 : Infinity
+  const humanAgent = !window.open && (conv.channel_type === 'facebook' || conv.channel_type === 'instagram') && sinceInbound <= 7 * 24 && !!input.senderId
+  if (!window.open && !input.template && !humanAgent) {
+    throw new Error(conv.channel_type === 'facebook' || conv.channel_type === 'instagram'
+      ? 'More than 7 days have passed since this customer’s last message, so Meta no longer allows a reply here.'
+      : 'The messaging window has closed. Send an approved template message instead.')
   }
   const [msg] = await db.insert('messages', {
     workspace_id: conv.workspace_id, conversation_id: conv.id, direction: 'outbound', sender_type: 'human', sender_id: input.senderId,
     kind: input.template ? 'template' : input.attachments?.length ? (input.attachments[0].type as Message['kind']) : 'text',
     body: input.body, attachments: input.attachments ?? [], status: 'queued', meta: input.template ? { template: input.template } : {},
   })
-  const updated = await deliverMessage(ctx, conv, msg, input)
+  const updated = await deliverMessage(ctx, conv, msg, { ...input, humanAgent })
   await db.update('conversations', conv.id, {
     last_message_at: nowIso(),
     last_message_preview: input.body.slice(0, 140),
@@ -95,6 +100,7 @@ export async function publishPost(ctx: HandlerContext, postId: string) {
     }
     const res = await adapters.channel(t.channel_type).publish({
       accountId: channel.external_id, token: await ctx.getChannelToken(channel.id), body: t.body_override ?? post.body, mediaUrls: media.map((m) => m.url), postType: post.post_type,
+      firstComment: post.first_comment,
     })
     const attempts = t.attempts + 1
     if (res.reconnect) await flagReconnect(ctx, channel.id, res.error)

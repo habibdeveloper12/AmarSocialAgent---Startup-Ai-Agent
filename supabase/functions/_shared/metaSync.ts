@@ -7,7 +7,7 @@ import { classifySentiment } from './core/sentiment.ts'
 import type { Channel } from './core/types.ts'
 import type { HandlerContext } from './core/handlers/context.ts'
 import { resolveContact } from './core/handlers/inbound.ts'
-import { graph, MetaError } from './meta.ts'
+import { accountStats, graph, MetaError } from './meta.ts'
 
 const LIMIT = 25
 
@@ -27,10 +27,24 @@ export async function syncMetaChannel(ctx: HandlerContext, channel: Channel, tok
   const step = async (label: string, fn: () => Promise<void>) => {
     try { await fn() } catch (e) { out.errors.push(`${label}: ${e instanceof Error ? e.message : e}`) }
   }
+  await step('insights', () => syncStats(ctx, channel, token))
   await step('conversations', () => syncConversations(ctx, channel, token, out))
   await step('posts', () => (channel.type === 'instagram' ? syncInstagramMedia(ctx, channel, token, out) : syncPagePosts(ctx, channel, token, out)))
   await ctx.db.update('channels', channel.id, { last_synced_at: new Date().toISOString() })
   return out
+}
+
+// ── Insights (Analytics) ─────────────────────────────────────────────────
+
+async function syncStats(ctx: HandlerContext, channel: Channel, token: string) {
+  const { db } = ctx
+  const s = await accountStats(channel.type as 'facebook' | 'instagram', channel.external_id, token)
+  await db.update('channels', channel.id, { followers: s.followers })
+  const date = new Date().toISOString().slice(0, 10)
+  const [row] = await db.list('channel_metrics_daily', { filters: [f.eq('channel_id', channel.id), f.eq('date', date)], limit: 1 })
+  const patch = { followers: s.followers, reach: s.reach, impressions: s.impressions, engagement: s.engagement }
+  if (row) await db.update('channel_metrics_daily', row.id, patch)
+  else await db.insert('channel_metrics_daily', { workspace_id: channel.workspace_id, channel_id: channel.id, date, ...patch })
 }
 
 // ── Conversations ────────────────────────────────────────────────────────
