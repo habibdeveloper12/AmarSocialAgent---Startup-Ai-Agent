@@ -115,7 +115,7 @@ export async function ingestMessage(ctx: HandlerContext, channel: Channel, msg: 
       tags: [],
       snoozed_until: null,
       priority: 'normal',
-      subject: null,
+      subject: msg.subject ?? null,
     })
   }
   await db.insert('messages', {

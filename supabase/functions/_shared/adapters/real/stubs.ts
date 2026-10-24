@@ -8,6 +8,7 @@ import type { AdsAdapter, ChannelAdapter, TelephonyAdapter } from '../../core/ad
 import { createMockAdapters } from '../../core/adapters/mock.ts'
 import * as meta from '../../meta.ts'
 import { MetaError } from '../../meta.ts'
+import type { EmailSecret } from '../../email.ts'
 
 const todo = (what: string): never => {
   throw new Error(`${what} is not implemented yet. Set the matching ADAPTER_MODE_* secret to "mock" or implement it in _shared/adapters/real/stubs.ts`)
@@ -88,8 +89,42 @@ export function metaChannel(type: 'facebook' | 'instagram'): ChannelAdapter {
   }
 }
 
+/** Email over IMAP/SMTP. The channel "token" is the decrypted EmailSecret JSON. Receiving happens in email-poll. */
+export function emailChannel(): ChannelAdapter {
+  const notSupported = async () => ({ ok: false, error: 'Email has no posts or comments.' })
+  return {
+    type: 'email',
+    listAccounts: async () => todo('Listing accounts here (use the email-connect function)'),
+    publish: notSupported,
+    replyToComment: notSupported,
+    moderateComment: async () => ({ ok: false }),
+    async sendMessage(input) {
+      if (input.token === 'mock-token') return createMockAdapters().channel('email').sendMessage(input)
+      if (!input.to.includes('@')) return { ok: false, error: 'This contact has no email address to reply to.' }
+      // Mail libraries are loaded only when an email is actually sent (keeps other functions light).
+      const { sendEmail, friendlyMailError } = await import('../../email.ts')
+      try {
+        const secret = JSON.parse(input.token) as EmailSecret
+        const id = await sendEmail(secret, {
+          to: input.to,
+          subject: input.email?.subject ?? 'Message',
+          text: input.body,
+          inReplyTo: input.email?.inReplyTo,
+          references: input.email?.references,
+          attachments: (input.attachments ?? []).map((a) => ({ filename: a.name, href: a.url })),
+        })
+        return { ok: true, external_id: id }
+      } catch (e) {
+        const msg = friendlyMailError(e, 'SMTP')
+        return { ok: false, error: msg, reconnect: /rejected/.test(msg) }
+      }
+    },
+  }
+}
+
 export function realChannel(type: ChannelType): ChannelAdapter {
   if (type === 'facebook' || type === 'instagram') return metaChannel(type)
+  if (type === 'email') return emailChannel()
   return {
     type,
     async listAccounts(authCode) {

@@ -8,8 +8,10 @@ export interface NormalisedMessage {
   kind: 'message'
   channel_type: ChannelType
   account_external_id: string
-  /** Platform message id (Meta mid) for de-duplicating webhook retries. */
+  /** Platform message id (Meta mid / email Message-ID) for de-duplicating webhook retries. */
   message_external_id?: string
+  /** Email subject: becomes the conversation subject. */
+  subject?: string
   sender_external_id: string
   sender_name: string
   sender_handle: string

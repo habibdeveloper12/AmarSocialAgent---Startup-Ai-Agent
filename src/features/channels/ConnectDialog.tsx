@@ -10,7 +10,8 @@ import { ChannelIcon } from '@/components/channel'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogFooter } from '@/components/ui/overlays'
 import { Skeleton } from '@/components/ui/primitives'
-import { DEMO_TOOLS } from '@/data/backend'
+import { DATA_MODE, DEMO_TOOLS } from '@/data/backend'
+import { EmailConnectDialog } from './EmailConnectDialog'
 import { useInvoke } from '@/data/hooks'
 import { cn, fmt } from '@/lib/utils'
 import { requestedPermissions } from './channelUtils'
@@ -58,6 +59,7 @@ export function ConnectDialog({ type, channel, open, onOpenChange }: { type: Cha
   }, [step])
 
   if (!type) return null
+  if (type === 'email' && DATA_MODE === 'supabase') return <EmailConnectDialog open={open} onOpenChange={onOpenChange} channel={channel} />
   const def = CHANNELS[type]
   const perms = requestedPermissions(type)
   const reconnecting = !!channel

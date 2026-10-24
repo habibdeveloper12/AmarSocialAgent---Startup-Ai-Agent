@@ -27,7 +27,7 @@ export interface ChannelAdapter {
   /** Returns the accounts/pages the user can pick after OAuth. */
   listAccounts(authCode: string): Promise<OAuthAccount[]>
   publish(input: { accountId: string; token: string; body: string; mediaUrls: string[]; postType: string; firstComment?: string | null }): Promise<PublishResult>
-  sendMessage(input: { accountId: string; token: string; to: string; body: string; attachments?: Attachment[]; template?: string; quickReplies?: string[]; humanAgent?: boolean }): Promise<{ ok: boolean; external_id?: string; error?: string; reconnect?: boolean }>
+  sendMessage(input: { accountId: string; token: string; to: string; body: string; attachments?: Attachment[]; template?: string; quickReplies?: string[]; humanAgent?: boolean; email?: { subject: string; inReplyTo: string | null; references: string[] } }): Promise<{ ok: boolean; external_id?: string; error?: string; reconnect?: boolean }>
   /** Private reply: one DM to a commenter. Returns their messaging id so the thread continues in the inbox. */
   privateReply?(input: { accountId: string; token: string; commentId: string; body: string }): Promise<{ ok: boolean; recipientId?: string; error?: string; reconnect?: boolean }>
   /** commentId is the platform's comment id (comments.external_id). */

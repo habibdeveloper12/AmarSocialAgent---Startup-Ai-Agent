@@ -20,6 +20,13 @@ export async function deliverMessage(
   const channel = await db.get('channels', conv.channel_id)
   const [identity] = await db.list('contact_identities', { filters: [f.eq('contact_id', conv.contact_id), f.eq('channel_type', conv.channel_type)], limit: 1 })
   let res: { ok: boolean; external_id?: string; error?: string; reconnect?: boolean }
+  // Email: reply in the customer's thread (Re: subject + In-Reply-To/References of their last email).
+  let email: { subject: string; inReplyTo: string | null; references: string[] } | undefined
+  if (conv.channel_type === 'email') {
+    const [lastIn] = await db.list('messages', { filters: [f.eq('conversation_id', conv.id), f.eq('direction', 'inbound')], order: [{ column: 'created_at', ascending: false }], limit: 1 })
+    const subject = conv.subject?.trim() || 'Your enquiry'
+    email = { subject: /^re:/i.test(subject) ? subject : `Re: ${subject}`, inReplyTo: lastIn?.external_id ?? null, references: lastIn?.external_id ? [lastIn.external_id] : [] }
+  }
   try {
     res = await adapters.channel(conv.channel_type).sendMessage({
       accountId: channel?.external_id ?? '',
@@ -30,6 +37,7 @@ export async function deliverMessage(
       template: input.template ?? undefined,
       quickReplies: msg.meta.quick_replies,
       humanAgent: input.humanAgent,
+      email,
     })
   } catch (e) {
     res = { ok: false, error: e instanceof Error ? e.message : String(e) }
