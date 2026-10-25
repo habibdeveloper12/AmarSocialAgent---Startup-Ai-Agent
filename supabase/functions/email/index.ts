@@ -6,7 +6,8 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { decryptToken, encryptToken } from '../_shared/crypto.ts'
-import { ingestMessage } from '../_shared/core/handlers/inbound.ts'
+import { deliverMessage } from '../_shared/core/handlers/deliver.ts'
+import { ingestMessage, resolveContact } from '../_shared/core/handlers/inbound.ts'
 import { fetchNewEmails, testEmail, type EmailSecret } from '../_shared/email.ts'
 import { reportError } from '../_shared/monitoring.ts'
 import { cors, json, makeContext, service } from '../_shared/serve.ts'
@@ -80,6 +81,33 @@ Deno.serve(async (req) => {
     const { data: auth } = await userClient.auth.getUser(token)
     if (!auth?.user) return json({ error: 'Not signed in' }, 401)
     if (!body.workspaceId) return json({ error: 'workspaceId is required' }, 400)
+
+    // New outgoing email to any address (agents and above): opens a conversation and sends it.
+    if (body.step === 'compose') {
+      const { data: canSend } = await userClient.rpc('has_role', { ws: body.workspaceId, min_role: 'agent' })
+      if (!canSend) return json({ error: 'This needs the agent role or higher' }, 403)
+      const to = String(body.to ?? '').trim().toLowerCase()
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return json({ error: 'Enter a valid email address' }, 400)
+      if (!String(body.subject ?? '').trim() || !String(body.body ?? '').trim()) return json({ error: 'Add a subject and a message' }, 400)
+      const { data: ch } = await service.from('channels').select('*').eq('id', body.channelId).eq('workspace_id', body.workspaceId).eq('type', 'email').maybeSingle()
+      if (!ch) return json({ error: 'Email inbox not found' }, 404)
+      const ctx = makeContext(service)
+      const contact = await resolveContact(ctx, ch, { external_id: to, name: String(body.toName || to), handle: to, email: to, source: 'email' })
+      const now = new Date().toISOString()
+      const [conv] = await ctx.db.insert('conversations', {
+        workspace_id: ch.workspace_id, contact_id: contact.id, channel_id: ch.id, channel_type: 'email', status: 'open', handled_by: 'human', needs_human: false,
+        assignee_id: auth.user.id, ai_agent_id: null, unread_count: 0, last_message_at: now, last_message_preview: String(body.body).slice(0, 140),
+        last_inbound_at: null, tags: [], snoozed_until: null, priority: 'normal', subject: String(body.subject).trim(),
+      })
+      const [msg] = await ctx.db.insert('messages', {
+        workspace_id: ch.workspace_id, conversation_id: conv.id, direction: 'outbound', sender_type: 'human', sender_id: auth.user.id,
+        kind: 'text', body: String(body.body), attachments: body.attachments ?? [], status: 'queued', meta: {},
+      })
+      const sent = await deliverMessage(ctx, conv, msg, { body: String(body.body), attachments: body.attachments ?? [] })
+      if (sent.status === 'failed') return json({ error: `Not sent: ${sent.meta.error ?? 'the mail server rejected it'}`, conversationId: conv.id }, 400)
+      return json({ conversationId: conv.id })
+    }
+
     const { data: isAdmin } = await userClient.rpc('has_role', { ws: body.workspaceId, min_role: 'admin' })
     if (!isAdmin) return json({ error: 'Only workspace admins can connect inboxes' }, 403)
 

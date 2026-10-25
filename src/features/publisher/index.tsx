@@ -1,3 +1,4 @@
+import { BlogPage } from './BlogPage'
 // Publisher module: /publisher (calendar), /publisher/list, /publisher/media, /publisher/compose[/:postId].
 // Aliases: /publisher/new → compose, /publisher/:postId/edit → compose/:postId, /publisher?compose=1 → compose.
 // Any view accepts ?post=<id> to open the post detail sheet.
@@ -27,6 +28,7 @@ export default function PublisherModule() {
     <Routes>
       <Route index element={<CalendarRoute data={data} actions={actions} />} />
       <Route path="list" element={<Shell data={data} actions={actions}>{(open) => <ListPage data={data} actions={actions} openPost={open} />}</Shell>} />
+      <Route path="blog" element={<Shell data={data} actions={actions}>{() => <BlogPage />}</Shell>} />
       <Route path="media" element={<Shell data={data} actions={actions}>{() => <MediaLibraryPage data={data} />}</Shell>} />
       <Route path="compose" element={<Shell data={data} actions={actions} composer>{() => <ComposerPage data={data} actions={actions} />}</Shell>} />
       <Route path="compose/:postId" element={<Shell data={data} actions={actions} composer>{() => <ComposerPage data={data} actions={actions} />}</Shell>} />
@@ -62,7 +64,7 @@ function CalendarRoute({ data, actions }: { data: PublisherData; actions: PostAc
   return <Shell data={data} actions={actions}>{(open) => <CalendarPage data={data} actions={actions} openPost={open} />}</Shell>
 }
 
-const TABS = ['/publisher', '/publisher/list', '/publisher/media'] as const
+const TABS = ['/publisher', '/publisher/list', '/publisher/blog', '/publisher/media'] as const
 
 function Shell({ data, actions, composer, children }: { data: PublisherData; actions: PostActions; composer?: boolean; children: (openPost: (id: string) => void) => React.ReactNode }) {
   const navigate = useNavigate()
@@ -92,12 +94,13 @@ function Shell({ data, actions, composer, children }: { data: PublisherData; act
   const tabs = [
     { value: '/publisher', label: 'Calendar' },
     { value: '/publisher/list', label: 'All posts', count: data.isLoading ? undefined : data.posts.length },
+    { value: '/publisher/blog', label: 'Blog' },
     { value: '/publisher/media', label: 'Media library', count: data.mediaLoading ? undefined : data.media.length },
   ]
   // Carry status / channel filters between the calendar and the list.
   const goTab = (to: string) => {
     const keep = new URLSearchParams()
-    if (to !== '/publisher/media') for (const k of ['status', 'channel', 'q']) { const v = params.get(k); if (v) keep.set(k, v) }
+    if (to !== '/publisher/media' && to !== '/publisher/blog') for (const k of ['status', 'channel', 'q']) { const v = params.get(k); if (v) keep.set(k, v) }
     const qs = keep.toString()
     navigate(`${to}${qs ? `?${qs}` : ''}`)
   }
@@ -128,7 +131,7 @@ function Shell({ data, actions, composer, children }: { data: PublisherData; act
       {!composer && (
         <>
           <UnderlineTabs className="mb-4" tabs={tabs} value={current} onChange={goTab} />
-          {current !== '/publisher/media' && (pending > 0 || failed > 0) && (
+          {current !== '/publisher/media' && current !== '/publisher/blog' && (pending > 0 || failed > 0) && (
             <div className="mb-4 flex flex-wrap gap-2 text-xs">
               {pending > 0 && (
                 <button type="button" onClick={() => navigate('/publisher/list?status=pending_approval')} className="inline-flex items-center gap-1.5 rounded-full border border-warning/40 bg-warning-soft px-3 py-1 font-medium hover:border-warning">

@@ -25,7 +25,8 @@ export async function deliverMessage(
   if (conv.channel_type === 'email') {
     const [lastIn] = await db.list('messages', { filters: [f.eq('conversation_id', conv.id), f.eq('direction', 'inbound')], order: [{ column: 'created_at', ascending: false }], limit: 1 })
     const subject = conv.subject?.trim() || 'Your enquiry'
-    email = { subject: /^re:/i.test(subject) ? subject : `Re: ${subject}`, inReplyTo: lastIn?.external_id ?? null, references: lastIn?.external_id ? [lastIn.external_id] : [] }
+    // A brand-new email (no inbound yet) keeps its own subject; replies get "Re:".
+    email = { subject: !lastIn || /^re:/i.test(subject) ? subject : `Re: ${subject}`, inReplyTo: lastIn?.external_id ?? null, references: lastIn?.external_id ? [lastIn.external_id] : [] }
   }
   try {
     res = await adapters.channel(conv.channel_type).sendMessage({

@@ -666,7 +666,35 @@ export interface NotificationPrefs extends Tenant {
 }
 
 /** Map of table name → row type. Drives the generic data client. */
+/** WordPress article written in the app (usually by the AI writer) and published to a connected site. */
+export interface BlogPost extends Tenant {
+  updated_at: string
+  channel_id: string
+  topic: string
+  focus_keyword: string
+  title: string
+  slug: string
+  meta_title: string
+  meta_description: string
+  excerpt: string
+  /** HTML */
+  content: string
+  categories: string[]
+  tags: string[]
+  featured_image_url: string | null
+  featured_image_alt: string
+  status: 'draft' | 'scheduled' | 'published' | 'failed'
+  scheduled_at: string | null
+  published_at: string | null
+  wp_post_id: number | null
+  url: string | null
+  seo_score: number
+  error: string | null
+  created_by: string | null
+}
+
 export interface Tables {
+  blog_posts: BlogPost
   agencies: Agency
   workspaces: Workspace
   profiles: Profile

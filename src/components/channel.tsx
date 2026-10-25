@@ -22,6 +22,7 @@ function Glyph({ type, className }: { type: ChannelType; className?: string }) {
     case 'live_chat': return <MessagesSquare className={className} />
     case 'sms': return <Smartphone className={className} />
     case 'email': return <Mail className={className} />
+    case 'wordpress': return text('W', '0.7em')
   }
 }
 

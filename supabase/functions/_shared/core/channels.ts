@@ -15,6 +15,7 @@ export type ChannelType =
   | 'live_chat'
   | 'sms'
   | 'email'
+  | 'wordpress'
 
 export type Capability =
   | 'can_post'
@@ -276,6 +277,27 @@ export const CHANNELS: Record<ChannelType, ChannelDefinition> = {
     postTypes: [],
     messagingWindowHours: null,
     accountNoun: 'Inbox',
+  },
+  wordpress: {
+    type: 'wordpress',
+    label: 'WordPress website',
+    shortLabel: 'WordPress',
+    colour: '#21759B',
+    onColour: '#FFFFFF',
+    // Blog articles are written and published from Publisher → Blog, not the social composer.
+    capabilities: all({ can_post: false, can_read_comments: false, can_reply_comments: false, can_read_dms: false, can_send_dms: false, can_manage_ads: false }),
+    unsupportedReasons: {
+      can_post: 'WordPress articles are created in Publisher → Blog.',
+      can_read_comments: 'WordPress comments aren’t synced yet.',
+      can_reply_comments: 'WordPress comments aren’t synced yet.',
+      can_read_dms: 'WordPress has no direct messages.',
+      can_send_dms: 'WordPress has no direct messages.',
+      can_manage_ads: 'WordPress has no ads platform.',
+    },
+    charLimit: null,
+    postTypes: [],
+    messagingWindowHours: null,
+    accountNoun: 'Website',
   },
 }
 

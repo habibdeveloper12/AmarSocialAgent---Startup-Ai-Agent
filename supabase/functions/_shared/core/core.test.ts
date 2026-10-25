@@ -15,8 +15,8 @@ const rules: HandoffRules = {
 }
 
 describe('channel registry', () => {
-  it('defines all 13 channels with a full capability map', () => {
-    expect(CHANNEL_TYPES).toHaveLength(13)
+  it('defines all 14 channels with a full capability map', () => {
+    expect(CHANNEL_TYPES).toHaveLength(14)
     for (const t of CHANNEL_TYPES) expect(Object.keys(CHANNELS[t].capabilities)).toHaveLength(6)
   })
   it('explains unsupported capabilities', () => {

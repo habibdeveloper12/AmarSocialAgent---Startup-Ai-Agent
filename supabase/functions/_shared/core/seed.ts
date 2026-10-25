@@ -53,7 +53,7 @@ export function generateSeed(base: Date = new Date(), seed = 20260925): SeedData
   const id = () => rng.uuid()
 
   const d: SeedData = {
-    users: [], agencies: [], workspaces: [], profiles: [], workspace_members: [], teams: [], channels: [], contacts: [], contact_identities: [],
+    users: [], blog_posts: [], agencies: [], workspaces: [], profiles: [], workspace_members: [], teams: [], channels: [], contacts: [], contact_identities: [],
     conversations: [], messages: [], posts: [], post_targets: [], media_assets: [], comments: [], comment_rules: [], ai_agents: [], ai_flows: [],
     knowledge_items: [], handoff_events: [], ai_logs: [], voice_agents: [], voice_flows: [], phone_numbers: [], calls: [], call_campaigns: [],
     ad_accounts: [], ad_campaigns: [], ad_sets: [], ads: [], ad_metrics_daily: [], ad_alerts: [], lead_forms: [], lead_submissions: [],
