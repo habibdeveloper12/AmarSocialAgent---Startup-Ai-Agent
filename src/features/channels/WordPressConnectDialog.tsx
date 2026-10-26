@@ -45,6 +45,9 @@ export function WordPressConnectDialog({ open, onOpenChange, channel }: { open: 
             <li>Copy the password shown (it appears once) and paste it above. It’s not your normal login password.</li>
           </ol>
           <div className="flex items-start gap-2.5 text-xs text-muted-foreground"><Lock className="mt-0.5 size-4 shrink-0" />The password is encrypted and you can revoke it in WordPress at any time.</div>
+          <p className="text-xs text-muted-foreground">
+            Using Yoast SEO or Rank Math? Install our free <a href="/amarsocial-connector.zip" download className="font-medium text-[#2b6cb0] hover:underline dark:text-accent">connector plugin</a> (Plugins → Add New → Upload) so the SEO title, description and focus keyword are filled in for you.
+          </p>
         </DialogBody>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>

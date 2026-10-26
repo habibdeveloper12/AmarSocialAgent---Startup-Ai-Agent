@@ -112,16 +112,23 @@ export function normaliseWebhook(channel: ChannelType, payload: any): Normalised
           const v = ch.value ?? {}
           const contact = v.contacts?.[0]
           for (const m of v.messages ?? []) {
+            // Media arrives as an id; the webhook downloads it (wa-media:<id>) and stores it in our bucket.
+            const media = m.image ?? m.audio ?? m.video ?? m.document ?? m.sticker
+            const kind: Attachment['type'] = m.image || m.sticker ? 'image' : m.audio ? 'audio' : m.video ? 'video' : 'file'
+            const name = m.document?.filename ?? (m.audio ? 'Voice note' : m.image ? 'Photo' : m.video ? 'Video' : m.sticker ? 'Sticker' : 'File')
+            const text = m.text?.body ?? m.button?.text ?? m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title ?? media?.caption
+              ?? (m.location ? `📍 Location: ${m.location.name ?? ''} https://maps.google.com/?q=${m.location.latitude},${m.location.longitude}` : '')
             out.push({
               kind: 'message',
               channel_type: 'whatsapp',
               account_external_id: String(v.metadata?.phone_number_id ?? entry.id),
+              message_external_id: m.id,
               sender_external_id: String(m.from),
               sender_name: contact?.profile?.name ?? m.from,
               sender_handle: m.from,
               sender_phone: `+${m.from}`,
-              text: m.text?.body ?? m.button?.text ?? '',
-              attachments: m.audio ? [{ type: 'audio', url: m.audio.url ?? '', name: 'Voice note', duration: m.audio.duration }] : m.image ? [{ type: 'image', url: m.image.url ?? '', name: 'Image' }] : [],
+              text: text || (m.type === 'unsupported' ? '(Unsupported message type)' : ''),
+              attachments: media?.id ? [{ type: kind, url: `wa-media:${media.id}`, name, ...(m.audio ? { duration: m.audio.duration } : {}) }] : [],
               sent_at: m.timestamp ? new Date(Number(m.timestamp) * 1000).toISOString() : now,
             })
           }

@@ -14,7 +14,7 @@ const todo = (what: string): never => {
   throw new Error(`${what} is not implemented yet. Set the matching ADAPTER_MODE_* secret to "mock" or implement it in _shared/adapters/real/stubs.ts`)
 }
 
-const GRAPH = 'https://graph.facebook.com/v21.0'
+const GRAPH = `https://graph.facebook.com/${meta.GRAPH_VERSION}`
 
 /** Channels with a real implementation (used when the provider is configured). */
 export const REAL_CHANNEL_TYPES = new Set<ChannelType>(['facebook', 'instagram'])
@@ -122,8 +122,52 @@ export function emailChannel(): ChannelAdapter {
   }
 }
 
+/** WhatsApp Cloud API. accountId = phone number id; token = the business's access token. */
+export function whatsappChannel(): ChannelAdapter {
+  const notSupported = async () => ({ ok: false, error: 'WhatsApp has no posts or comments.' })
+  const send = async (accountId: string, token: string, payload: Record<string, unknown>) => {
+    const res = await fetch(`${GRAPH}/${accountId}/messages`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ messaging_product: 'whatsapp', ...payload }) })
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      const code = json.error?.code
+      // 131047: outside the 24-hour window — a template is required.
+      const msg = code === 131047 ? 'More than 24 hours since the customer’s last message: send an approved template instead.' : json.error?.error_data?.details ?? json.error?.message ?? `WhatsApp error ${res.status}`
+      throw Object.assign(new Error(msg), { reconnect: code === 190 })
+    }
+    return json.messages?.[0]?.id as string | undefined
+  }
+  return {
+    type: 'whatsapp',
+    listAccounts: async () => todo('Listing accounts here (use the whatsapp function)'),
+    publish: notSupported,
+    replyToComment: notSupported,
+    moderateComment: async () => ({ ok: false }),
+    async sendMessage({ accountId, token, to, body, attachments, template }) {
+      if (token === 'mock-token') return createMockAdapters().channel('whatsapp').sendMessage({ accountId, token, to, body, attachments, template })
+      try {
+        let id: string | undefined
+        if (template) {
+          // template = name, or JSON {name, language, params} for templates with {{1}}… variables
+          const t = template.startsWith('{') ? JSON.parse(template) : { name: template, language: 'en_AU', params: [] }
+          id = await send(accountId, token, { to, type: 'template', template: { name: t.name, language: { code: t.language }, ...(t.params?.length ? { components: [{ type: 'body', parameters: t.params.map((p: string) => ({ type: 'text', text: p })) }] } : {}) } })
+          return { ok: true, external_id: id }
+        }
+        for (const a of attachments ?? []) {
+          const kind = a.type === 'image' ? 'image' : a.type === 'video' ? 'video' : a.type === 'audio' ? 'audio' : 'document'
+          id = await send(accountId, token, { to, type: kind, [kind]: { link: a.url, ...(kind === 'document' ? { filename: a.name } : {}) } })
+        }
+        if (body.trim()) id = await send(accountId, token, { to, type: 'text', text: { body: body.slice(0, 4096), preview_url: true } })
+        return { ok: true, external_id: id }
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : String(e), reconnect: !!(e as { reconnect?: boolean }).reconnect }
+      }
+    },
+  }
+}
+
 export function realChannel(type: ChannelType): ChannelAdapter {
   if (type === 'facebook' || type === 'instagram') return metaChannel(type)
+  if (type === 'whatsapp') return whatsappChannel()
   if (type === 'email') return emailChannel()
   return {
     type,

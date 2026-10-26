@@ -12,6 +12,7 @@ import { Dialog, DialogBody, DialogContent, DialogFooter } from '@/components/ui
 import { Skeleton } from '@/components/ui/primitives'
 import { DATA_MODE, DEMO_TOOLS } from '@/data/backend'
 import { EmailConnectDialog } from './EmailConnectDialog'
+import { WhatsAppConnectDialog } from './WhatsAppConnectDialog'
 import { WordPressConnectDialog } from './WordPressConnectDialog'
 import { useInvoke } from '@/data/hooks'
 import { cn, fmt } from '@/lib/utils'
@@ -61,6 +62,7 @@ export function ConnectDialog({ type, channel, open, onOpenChange }: { type: Cha
 
   if (!type) return null
   if (type === 'email' && DATA_MODE === 'supabase') return <EmailConnectDialog open={open} onOpenChange={onOpenChange} channel={channel} />
+  if (type === 'whatsapp' && DATA_MODE === 'supabase') return <WhatsAppConnectDialog open={open} onOpenChange={onOpenChange} channel={channel} />
   if (type === 'wordpress' && DATA_MODE === 'supabase') return <WordPressConnectDialog open={open} onOpenChange={onOpenChange} channel={channel} />
   const def = CHANNELS[type]
   const perms = requestedPermissions(type)

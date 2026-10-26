@@ -423,3 +423,7 @@ verify_jwt = false
 # Meta deauthorise / data-deletion callbacks (verified by signed_request instead of a JWT).
 [functions.meta-callbacks]
 verify_jwt = false
+
+# Telegram bot webhook (checked with Telegram's secret-token header).
+[functions.telegram-bot]
+verify_jwt = false

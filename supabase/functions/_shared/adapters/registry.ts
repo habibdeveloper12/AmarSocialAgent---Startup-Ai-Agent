@@ -54,7 +54,7 @@ export function createAdapters(): Adapters {
   const mock = createMockAdapters()
   return {
     channel: (type) =>
-      type === 'email' || (metaConfigured() && REAL_CHANNEL_TYPES.has(type)) || mode('CHANNELS') ? realChannel(type)
+      type === 'email' || type === 'whatsapp' || (metaConfigured() && REAL_CHANNEL_TYPES.has(type)) || mode('CHANNELS') ? realChannel(type)
       : ALLOW_SIMULATE ? mock.channel(type)
       : comingSoon<ChannelAdapter>(`Connecting ${CHANNELS[type]?.label ?? type}`, { type }),
     ads: mode('ADS') ? realAds : ALLOW_SIMULATE ? mock.ads : (platform) => comingSoon<AdsAdapter>('Ads Manager', { platform }),

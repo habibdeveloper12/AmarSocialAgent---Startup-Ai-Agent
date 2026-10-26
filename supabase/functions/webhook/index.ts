@@ -5,7 +5,7 @@
 import { CHANNEL_TYPES, type ChannelType } from '../_shared/core/channels.ts'
 import { ingestComment, ingestMessage } from '../_shared/core/handlers/inbound.ts'
 import { normaliseWebhook, type NormalisedEvent } from '../_shared/core/handlers/normalise.ts'
-import { getSenderProfile } from '../_shared/meta.ts'
+import { getSenderProfile, graph } from '../_shared/meta.ts'
 import { reportError } from '../_shared/monitoring.ts'
 import { cors, json, makeContext, service } from '../_shared/serve.ts'
 
@@ -31,6 +31,23 @@ async function processEvents(channel: ChannelType, events: NormalisedEvent[]) {
     const { data: channels } = await service.from('channels').select('*').eq('type', channel).eq('external_id', ev.account_external_id).neq('status', 'disconnected')
     for (const ch of channels ?? []) {
       try {
+        if (ev.kind === 'message' && channel === 'whatsapp' && ev.attachments.some((a) => a.url.startsWith('wa-media:'))) {
+          // WhatsApp media: look up the temporary download URL, fetch it with the token, store it in our bucket.
+          const token = await ctx.getChannelToken(ch.id)
+          for (const a of ev.attachments) {
+            if (!a.url.startsWith('wa-media:')) continue
+            try {
+              const info = await graph(a.url.slice(9), { token })
+              const file = await fetch(info.url, { headers: { authorization: `Bearer ${token}` } })
+              const path = `${ch.workspace_id}/whatsapp/${crypto.randomUUID()}-${a.name.toLowerCase().replace(/[^a-z0-9.]+/g, '-').slice(-50)}`
+              await service.storage.from('media').upload(path, await file.arrayBuffer(), { contentType: info.mime_type })
+              a.url = service.storage.from('media').getPublicUrl(path).data.publicUrl
+            } catch {
+              a.url = ''
+            }
+          }
+          ev.attachments = ev.attachments.filter((a) => a.url)
+        }
         if (ev.kind === 'message') {
           if ((channel === 'facebook' || channel === 'instagram') && /^(Facebook|Instagram) user$/.test(ev.sender_name)) {
             const token = await ctx.getChannelToken(ch.id)

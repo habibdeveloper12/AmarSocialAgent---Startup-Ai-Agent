@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/form-controls'
 import { Popover, PopoverContent, PopoverTrigger, Tooltip } from '@/components/ui/overlays'
 import { Badge, Kbd, Textarea } from '@/components/ui/primitives'
-import { useInvoke, useList } from '@/data/hooks'
+import { useInvoke, useList, useRow } from '@/data/hooks'
 import { permissionHint } from '@/lib/permissions'
 import { cn, fmt } from '@/lib/utils'
 import { firstName, hoursLabel, TEMPLATES, useNow } from './lib'
@@ -306,14 +306,23 @@ function FreeComposer({ conv, lastInboundText, mode, setMode, onSent }: { conv: 
 
 function TemplatePicker({ conv, contact, mode, setMode, onSent }: { conv: Conversation; contact: Contact | null | undefined; mode: Mode; setMode: (m: Mode) => void; onSent: () => void }) {
   const { workspace, profile } = useWorkspace()
-  const [selected, setSelected] = useState(TEMPLATES[0].name)
-  const send = useInvoke('send-message', { invalidate: ['messages', 'conversations'], success: 'Template message sent' })
+  const channelQ = useRow('channels', conv.channel_id)
   const vars = { first: firstName(contact?.name), business: workspace.name, agent: firstName(profile?.full_name) }
-  const tpl = TEMPLATES.find((t) => t.name === selected)!
-  const body = tpl.body(vars)
+  // A real WhatsApp number shows its own approved templates; {{1}}, {{2}}, {{3}} are filled with name, business, agent.
+  const real = ((channelQ.data?.settings as { whatsapp?: { templates?: { name: string; language: string; category: string; body: string }[] } } | undefined)?.whatsapp?.templates ?? [])
+  const params = [vars.first, vars.business, vars.agent]
+  const list = real.length
+    ? real.map((t) => ({ name: t.name, label: t.name.replace(/_/g, ' '), category: t.category, language: t.language, count: (t.body.match(/\{\{\d+\}\}/g) ?? []).length, body: () => t.body.replace(/\{\{(\d+)\}\}/g, (_m: string, n: string) => params[Number(n) - 1] ?? '') }))
+    : TEMPLATES.map((t) => ({ ...t, language: 'en_AU', count: 0 }))
+  const [picked, setSelected] = useState<string | null>(null)
+  const selected = picked ?? list[0]?.name
+  const send = useInvoke('send-message', { invalidate: ['messages', 'conversations'], success: 'Template message sent' })
+  const tpl = list.find((t) => t.name === selected) ?? list[0]
+  const body = tpl ? tpl.body(vars) : ''
+  const templateArg = tpl && real.length ? JSON.stringify({ name: tpl.name, language: tpl.language, params: params.slice(0, tpl.count) }) : tpl?.name
 
   const button = (
-    <Button size="sm" loading={send.isPending} onClick={() => send.mutate({ conversationId: conv.id, body, template: tpl.name }, { onSuccess: onSent })}>
+    <Button size="sm" loading={send.isPending} disabled={!tpl} onClick={() => send.mutate({ conversationId: conv.id, body, template: templateArg }, { onSuccess: onSent })}>
       {!send.isPending && <Send />} Send template
     </Button>
   )
@@ -325,7 +334,7 @@ function TemplatePicker({ conv, contact, mode, setMode, onSent }: { conv: Conver
         <ModeToggle mode={mode} setMode={setMode} />
       </div>
       <div className="flex gap-1.5 overflow-x-auto pb-2" role="radiogroup" aria-label="Template">
-        {TEMPLATES.map((t) => (
+        {list.map((t) => (
           <button
             key={t.name}
             role="radio"

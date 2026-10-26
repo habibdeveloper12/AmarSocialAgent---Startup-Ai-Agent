@@ -27,6 +27,21 @@ function toSecret(a: any): EmailSecret {
   }
 }
 
+const IMPORT_RECENT = 20
+
+async function importQuietly(ctx: ReturnType<typeof makeContext>, ch: any, ev: any) {
+  const { data: dup } = await service.from('messages').select('id').eq('workspace_id', ch.workspace_id).eq('external_id', ev.message_external_id).maybeSingle()
+  if (dup) return
+  const contact = await resolveContact(ctx, ch, { external_id: ev.sender_external_id, name: ev.sender_name, handle: ev.sender_handle, email: ev.sender_email, source: 'email' })
+  const { data: open } = await service.from('conversations').select('id').eq('channel_id', ch.id).eq('contact_id', contact.id).order('last_message_at', { ascending: false }).limit(1).maybeSingle()
+  const convId = open?.id ?? (await ctx.db.insert('conversations', {
+    workspace_id: ch.workspace_id, contact_id: contact.id, channel_id: ch.id, channel_type: 'email', status: 'open', handled_by: 'human', needs_human: false,
+    assignee_id: null, ai_agent_id: null, unread_count: 0, last_message_at: ev.sent_at, last_message_preview: ev.text.slice(0, 140),
+    last_inbound_at: ev.sent_at, tags: ['imported'], snoozed_until: null, priority: 'normal', subject: ev.subject,
+  }))[0].id
+  await ctx.db.insert('messages', { workspace_id: ch.workspace_id, conversation_id: convId, direction: 'inbound', sender_type: 'contact', sender_id: contact.id, kind: 'text', body: ev.text, attachments: ev.attachments, status: 'delivered', meta: {}, external_id: ev.message_external_id, created_at: ev.sent_at })
+}
+
 async function pollAll() {
   const ctx = makeContext(service)
   const { data: channels } = await service.from('channels').select('*').eq('type', 'email').neq('status', 'disconnected')
@@ -46,11 +61,14 @@ async function pollAll() {
           const { error } = await service.storage.from('media').upload(path, a.content, { contentType: a.contentType })
           if (!error) attachments.push({ type: a.contentType.startsWith('image/') ? 'image' as const : a.contentType.startsWith('video/') ? 'video' as const : a.contentType.startsWith('audio/') ? 'audio' as const : 'file' as const, url: service.storage.from('media').getPublicUrl(path).data.publicUrl, name: a.filename })
         }
-        await ingestMessage(ctx, ch, {
-          kind: 'message', channel_type: 'email', account_external_id: secret.email, message_external_id: m.messageId,
+        const ev = {
+          kind: 'message' as const, channel_type: 'email' as const, account_external_id: secret.email, message_external_id: m.messageId,
           sender_external_id: m.fromEmail, sender_name: m.fromName, sender_handle: m.fromEmail, sender_email: m.fromEmail,
           subject: m.subject, text: m.text || '(no text)', attachments, sent_at: m.date,
-        })
+        }
+        // Emails from before the inbox was connected are history: import quietly (no AI reply, no notification).
+        if (ch.connected_at && new Date(m.date).getTime() < new Date(ch.connected_at).getTime()) await importQuietly(ctx, ch, ev)
+        else await ingestMessage(ctx, ch, ev)
         fetched++
       }
       await service.from('channels').update({ settings: { ...ch.settings, email_cursor: next }, last_synced_at: new Date().toISOString(), ...(ch.status === 'error' ? { status: 'connected', error_message: null } : {}) }).eq('id', ch.id)
@@ -118,8 +136,9 @@ Deno.serve(async (req) => {
     if (body.step === 'connect') {
       const now = new Date().toISOString()
       const { data: existing } = await service.from('channels').select('id, settings').eq('workspace_id', body.workspaceId).eq('type', 'email').eq('external_id', secret.email).maybeSingle()
-      // Start from "now": only mail that arrives after connecting lands in the inbox.
-      const settings = { ...(existing?.settings ?? DEFAULT_SETTINGS), email_cursor: cursor, email: { imap_host: secret.imap.host, smtp_host: secret.smtp.host } }
+      // Start a little before "now" so the latest emails are imported (quietly) on the first check.
+      const start = existing?.settings?.email_cursor ?? { uidValidity: cursor.uidValidity, lastUid: Math.max(0, cursor.lastUid - IMPORT_RECENT) }
+      const settings = { ...(existing?.settings ?? DEFAULT_SETTINGS), email_cursor: start, email: { imap_host: secret.imap.host, smtp_host: secret.smtp.host } }
       const patch = { name: secret.fromName || secret.email, handle: secret.email, status: 'connected', error_message: null, connected_at: now, last_synced_at: now, settings }
       const { data: row, error } = existing
         ? await service.from('channels').update(patch).eq('id', existing.id).select().single()

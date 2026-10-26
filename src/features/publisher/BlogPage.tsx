@@ -1,9 +1,10 @@
 // Publisher → Blog: AI-written, SEO-checked articles published to connected WordPress sites.
-import { CalendarClock, CheckCircle2, Circle, ExternalLink, Globe, ImageIcon, Plus, Send, Sparkles, Trash2 } from 'lucide-react'
+import { Bot, CalendarClock, CheckCircle2, Circle, ExternalLink, Globe, ImageIcon, Plus, Send, Sparkles, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { seoChecks } from '@shared/seo.ts'
+import { AutopilotDialog } from './AutopilotDialog'
 import type { BlogPost } from '@shared/types.ts'
 import { useWorkspace } from '@/app/session'
 import { ChannelIcon } from '@/components/channel'
@@ -24,6 +25,7 @@ export function BlogPage() {
   const posts = useList('blog_posts', { order: [{ column: 'created_at', ascending: false }] })
   const [writing, setWriting] = useState(false)
   const [editing, setEditing] = useState<BlogPost | null>(null)
+  const [autopilotFor, setAutopilotFor] = useState<string | null>(null)
   const canWrite = can('publisher.draft')
   const siteName = (id: string) => sites.data?.find((s) => s.id === id)?.name ?? 'WordPress'
 
@@ -37,7 +39,10 @@ export function BlogPage() {
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">Articles for {sites.data.map((s) => s.name).join(', ')}</p>
-        {canWrite ? writeBtn : <Tooltip content={permissionHint('publisher.draft')}><span tabIndex={0}>{writeBtn}</span></Tooltip>}
+        <div className="flex gap-2">
+          {sites.data.map((s) => <Button key={s.id} variant="outline" onClick={() => setAutopilotFor(s.id)}><Bot /> Autopilot{sites.data!.length > 1 ? ` · ${s.name}` : ''}{(s.settings as { autopilot?: { enabled?: boolean } }).autopilot?.enabled && <Badge variant="success">On</Badge>}</Button>)}
+          {canWrite ? writeBtn : <Tooltip content={permissionHint('publisher.draft')}><span tabIndex={0}>{writeBtn}</span></Tooltip>}
+        </div>
       </div>
       {!posts.data?.length ? (
         <Card><EmptyState icon={Sparkles} title="No articles yet" description="Give the AI a topic. It writes a full SEO article using your business knowledge, then you review and publish." action={canWrite ? <Button onClick={() => setWriting(true)}><Sparkles /> Write your first article</Button> : undefined} /></Card>
@@ -60,6 +65,7 @@ export function BlogPage() {
         </Card>
       )}
       <WriteDialog open={writing} onOpenChange={setWriting} sites={sites.data} onCreated={(p) => { setWriting(false); setEditing(p); void posts.refetch() }} backend={backend} workspaceId={workspaceId} />
+      {autopilotFor && sites.data.find((s) => s.id === autopilotFor) && <AutopilotDialog key={autopilotFor} site={sites.data.find((s) => s.id === autopilotFor)!} open onOpenChange={(v) => !v && setAutopilotFor(null)} />}
       <ArticleEditor post={editing} onClose={() => setEditing(null)} onSaved={(p) => { setEditing(p); void posts.refetch() }} />
     </>
   )
