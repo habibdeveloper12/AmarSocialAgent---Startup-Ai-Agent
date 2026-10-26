@@ -50,8 +50,17 @@ export function SessionProvider({ backend, children }: { backend: Backend; child
   })
 
   useEffect(() => {
-    backend.auth.getUser().then((u) => setUser(u))
+    let currentId: string | null | undefined
+    backend.auth.getUser().then((u) => {
+      currentId = u?.id ?? null
+      setUser(u)
+    })
+    // Supabase re-emits auth events on every token refresh and whenever the tab regains focus.
+    // Only a real change of user (log in / log out / switch account) should reset the app's data.
     return backend.auth.onChange((u) => {
+      const id = u?.id ?? null
+      if (id === currentId) return
+      currentId = id
       setUser(u)
       qc.clear()
     })
