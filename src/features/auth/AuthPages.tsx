@@ -16,7 +16,7 @@ function AuthShell({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1fr_1.05fr]">
       <div className="flex flex-col px-6 py-8 sm:px-12">
-        <Logo />
+        <Link to="/welcome" className="w-fit" aria-label="AmarSocialChat home"><Logo /></Link>
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">{children}</div>
         <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span>© {new Date().getFullYear()} AmarSocialChat · Made in Australia</span>

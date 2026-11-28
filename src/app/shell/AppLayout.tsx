@@ -60,7 +60,8 @@ export function AppLayout() {
     }
   }, [navigate])
 
-  if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />
+  // Signed-out visitors to the bare domain see the marketing page; deep links still go to login.
+  if (!user) return location.pathname === '/' ? <Navigate to="/welcome" replace /> : <Navigate to="/login" state={{ from: location.pathname }} replace />
   if (loadingWorkspace) return <PageLoader />
   if (!workspace) return <Navigate to="/onboarding" replace />
 

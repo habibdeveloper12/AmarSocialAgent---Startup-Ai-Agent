@@ -194,11 +194,62 @@ export async function generateAiReply(ctx: HandlerContext, input: AiReplyInput):
 }
 
 /** Short AI writing helpers for the Publisher and Comments (caption, rewrite, hashtags, translate, suggest reply). */
-export async function aiWrite(ctx: HandlerContext, input: { mode: string; text: string }): Promise<{ text: string }> {
+export async function aiWrite(ctx: HandlerContext, input: { mode: string; text: string; conversationId?: string }): Promise<{ text: string }> {
+  if (input.mode === 'suggest reply' && input.conversationId) {
+    const grounded = await suggestInboxReply(ctx, input.conversationId, input.text)
+    if (grounded) return grounded
+  }
   const out = await ctx.adapters.llm.complete({
     system: 'You are a social media copywriter for an Australian business. Use Australian English spelling. Return only the requested text.',
     messages: [{ role: 'user', content: `${input.mode}: ${input.text}` }],
     maxTokens: 400,
+  })
+  return { text: out.text }
+}
+
+/**
+ * Inbox "Suggest reply": a draft for a human agent, grounded in the conversation history and the
+ * knowledge base of the conversation's AI agent (or the workspace's first active agent).
+ * Returns null when there is no agent/knowledge to ground on, so the caller falls back to plain writing.
+ */
+async function suggestInboxReply(ctx: HandlerContext, conversationId: string, lastText: string): Promise<{ text: string } | null> {
+  const { db, adapters } = ctx
+  const conv = await db.get('conversations', conversationId)
+  if (!conv) return null
+  const workspace = await db.get('workspaces', conv.workspace_id)
+  if (!workspace) return null
+  let agent = conv.ai_agent_id ? await db.get('ai_agents', conv.ai_agent_id) : null
+  if (!agent) {
+    const agents = await db.list('ai_agents', { filters: [f.eq('workspace_id', conv.workspace_id)], order: [{ column: 'created_at', ascending: true }], limit: 20 })
+    agent = agents.find((a) => a.status === 'active') ?? agents[0] ?? null
+  }
+  if (!agent) return null
+
+  const recent = await db.list('messages', {
+    filters: [f.eq('conversation_id', conversationId), f.neq('kind', 'note')],
+    order: [{ column: 'created_at', ascending: false }],
+    limit: 12,
+  })
+  const history = recent
+    .reverse()
+    .filter((m) => m.body?.trim())
+    .map((m) => ({ role: m.direction === 'inbound' ? ('user' as const) : ('assistant' as const), content: m.body }))
+  // The model must answer the latest customer message, so the history has to end on a user turn.
+  while (history.length && history[history.length - 1].role !== 'user') history.pop()
+  if (!history.length) history.push({ role: 'user', content: lastText })
+  const question = history[history.length - 1].content
+
+  const embedding = await adapters.embeddings.embed(question, 'query')
+  const matches = await db.matchKnowledge(agent.id, embedding, 4)
+  const system = [
+    buildSystemPrompt(agent, workspace, matches),
+    `You are drafting a reply that a human team member at ${workspace.name} will review and send. Write in first person plural ("we"). Do not mention that you are an AI.`,
+  ].join('\n\n')
+  const out = await adapters.llm.complete({
+    system,
+    messages: history,
+    maxTokens: 300,
+    context: { knowledge: matches.map((m) => ({ title: m.title, content: m.content, similarity: m.similarity })), agentName: agent.name, tone: agent.tone },
   })
   return { text: out.text }
 }

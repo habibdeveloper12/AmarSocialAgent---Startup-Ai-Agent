@@ -286,7 +286,7 @@ function FreeComposer({ conv, lastInboundText, mode, setMode, onSent }: { conv: 
               disabled={!lastInboundText && !text.trim()}
               onClick={() =>
                 suggest.mutate(
-                  { mode: 'suggest reply', text: lastInboundText ?? text },
+                  { mode: 'suggest reply', text: lastInboundText ?? text, conversationId: conv.id },
                   { onSuccess: (r) => { setText(r.text); ta.current?.focus() } },
                 )
               }

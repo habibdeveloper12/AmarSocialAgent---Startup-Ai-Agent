@@ -21,6 +21,7 @@ const PlatformAdmin = lazy(() => import('@/features/admin'))
 const PrivacyPage =lazy(() => import('@/features/legal/PrivacyPage'))
 const TermsPage = lazy(() => import('@/features/legal/TermsPage'))
 const DataDeletionPage = lazy(() => import('@/features/legal/DataDeletionPage'))
+const LandingPage = lazy(() => import('@/features/landing/LandingPage'))
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -32,6 +33,7 @@ export const router = createBrowserRouter([
   { path: '/terms', element: <Suspense fallback={null}><TermsPage /></Suspense> },
   { path: '/data-deletion', element: <Suspense fallback={null}><DataDeletionPage /></Suspense> },
   { path: '/onboarding', element: <OnboardingPage /> },
+  { path: '/welcome', element: <Suspense fallback={null}><LandingPage /></Suspense> },
   {
     path: '/',
     element: <AppLayout />,

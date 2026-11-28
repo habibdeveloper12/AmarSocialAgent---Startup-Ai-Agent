@@ -47,7 +47,7 @@ export const HANDLERS: Record<string, Handler> = {
   },
 
   'ai-reply': (ctx, body: AiReplyInput) => generateAiReply(ctx, body),
-  'ai-write': (ctx, body: { mode: string; text: string }) => aiWrite(ctx, body),
+  'ai-write': (ctx, body: { mode: string; text: string; conversationId?: string }) => aiWrite(ctx, body),
 
   'send-message': (ctx, body: { conversationId: string; body: string; attachments?: Attachment[]; template?: string; note?: boolean }, caller) =>
     sendAgentMessage(ctx, { ...body, senderId: caller.userId }),
